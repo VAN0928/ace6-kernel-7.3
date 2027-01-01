@@ -24,9 +24,19 @@
   `Module.symvers`，241 个 GKI `.ko`。产物在 Actions artifact
   `ace6-gki-7311-2`。**目前只有 GKI 内核与 GKI 模块，不含厂商驱动，
   还不能刷机启动。**
-- **M1（下一步）**：核对 Ace 6 平台配置的依赖与启动必需项（原厂 `boot.load`
-  对照：PMIC glink、LLCC、TSENS、SMMU、UFS、USB PHY 等），补一加 13
-  7.3 移植里的 ACK 兼容补丁（SELinux netlink、thermal DT 解析等）。
+- **M1（进行中，GKI 侧已完成两项）**：
+  1. `patches/ace6/0001-gki-boot-compat.patch`：从一加 13 7.3.11 移植的
+     25 个文件设备无关兼容补丁（SELinux netlink、thermal 无传感器 zone 跳过、
+     模块加载容错 `ace6_modload_tolerate=1`、SM8750 时钟 boot-hold、
+     remoteproc 固件重试、walt→schedutil 降级、SDE 面板 GPIO 等），
+     已由 [run 53105240705](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53105240705) 构建通过。
+  2. `patches/ace6/0002-sm8750-sun-compat.patch`：根据 OnePlusOSS `ace_6`
+     原厂 DTS 核对后，给 14 个上游 SM8750 驱动追加 `qcom,sun-*`
+     compatible 别名（gcc/camcc/dispcc/gpucc/videocc/tcsrcc/gxclkctl/
+     cambistmclkcc/rpmh-clk、tlmm、14 个 interconnect、UFS QMP PHY、
+     LLCC、modem remoteproc），详见 [docs/sm8750-sun-compat.md](docs/sm8750-sun-compat.md)。
+  仍需做：adsp/cdsp remoteproc、rpmhpd、qfprom 等别名/数据核对；
+  以上都只经过编译验证，尚未上真机。
 - M2：OnePlusOSS `ace_6` 驱动移植（SoC 基础 → UFS/USB → 显示 → 触摸 → 充电），
   按一加 13 的经验拆 `soc` / `media` / `vendor` / `audcam` 四个阶段。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。

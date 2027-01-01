@@ -1,0 +1,182 @@
+diff --git a/drivers/clk/qcom/gcc-sm8750.c b/drivers/clk/qcom/gcc-sm8750.c
+--- a/drivers/clk/qcom/gcc-sm8750.c
++++ b/drivers/clk/qcom/gcc-sm8750.c
+@@ -3200,6 +3200,7 @@
+ 
+ static const struct of_device_id gcc_sm8750_match_table[] = {
+ 	{ .compatible = "qcom,sm8750-gcc" },
++	{ .compatible = "qcom,sun-gcc" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, gcc_sm8750_match_table);
+diff --git a/drivers/clk/qcom/camcc-sm8750.c b/drivers/clk/qcom/camcc-sm8750.c
+--- a/drivers/clk/qcom/camcc-sm8750.c
++++ b/drivers/clk/qcom/camcc-sm8750.c
+@@ -2686,6 +2686,7 @@
+ 
+ static const struct of_device_id cam_cc_sm8750_match_table[] = {
+ 	{ .compatible = "qcom,sm8750-camcc" },
++	{ .compatible = "qcom,sun-camcc" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, cam_cc_sm8750_match_table);
+diff --git a/drivers/clk/qcom/dispcc-sm8750.c b/drivers/clk/qcom/dispcc-sm8750.c
+--- a/drivers/clk/qcom/dispcc-sm8750.c
++++ b/drivers/clk/qcom/dispcc-sm8750.c
+@@ -1896,6 +1896,7 @@
+ 
+ static const struct of_device_id disp_cc_sm8750_match_table[] = {
+ 	{ .compatible = "qcom,sm8750-dispcc" },
++	{ .compatible = "qcom,sun-dispcc" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, disp_cc_sm8750_match_table);
+diff --git a/drivers/clk/qcom/gpucc-sm8750.c b/drivers/clk/qcom/gpucc-sm8750.c
+--- a/drivers/clk/qcom/gpucc-sm8750.c
++++ b/drivers/clk/qcom/gpucc-sm8750.c
+@@ -450,6 +450,7 @@
+ 
+ static const struct of_device_id gpu_cc_sm8750_match_table[] = {
+ 	{ .compatible = "qcom,sm8750-gpucc" },
++	{ .compatible = "qcom,sun-gpucc" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, gpu_cc_sm8750_match_table);
+diff --git a/drivers/clk/qcom/videocc-sm8750.c b/drivers/clk/qcom/videocc-sm8750.c
+--- a/drivers/clk/qcom/videocc-sm8750.c
++++ b/drivers/clk/qcom/videocc-sm8750.c
+@@ -428,6 +428,7 @@
+ 
+ static const struct of_device_id video_cc_sm8750_match_table[] = {
+ 	{ .compatible = "qcom,sm8750-videocc" },
++	{ .compatible = "qcom,sun-videocc" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, video_cc_sm8750_match_table);
+diff --git a/drivers/clk/qcom/cambistmclkcc-sm8750.c b/drivers/clk/qcom/cambistmclkcc-sm8750.c
+--- a/drivers/clk/qcom/cambistmclkcc-sm8750.c
++++ b/drivers/clk/qcom/cambistmclkcc-sm8750.c
+@@ -437,6 +437,7 @@
+ 
+ static const struct of_device_id cam_bist_mclk_cc_sm8750_match_table[] = {
+ 	{ .compatible = "qcom,sm8750-cambistmclkcc" },
++	{ .compatible = "qcom,sun-cambistmclkcc" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, cam_bist_mclk_cc_sm8750_match_table);
+diff --git a/drivers/clk/qcom/tcsrcc-sm8750.c b/drivers/clk/qcom/tcsrcc-sm8750.c
+--- a/drivers/clk/qcom/tcsrcc-sm8750.c
++++ b/drivers/clk/qcom/tcsrcc-sm8750.c
+@@ -107,6 +107,7 @@
+ 
+ static const struct of_device_id tcsr_cc_sm8750_match_table[] = {
+ 	{ .compatible = "qcom,sm8750-tcsr" },
++	{ .compatible = "qcom,sun-tcsrcc" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, tcsr_cc_sm8750_match_table);
+diff --git a/drivers/clk/qcom/gxclkctl-kaanapali.c b/drivers/clk/qcom/gxclkctl-kaanapali.c
+--- a/drivers/clk/qcom/gxclkctl-kaanapali.c
++++ b/drivers/clk/qcom/gxclkctl-kaanapali.c
+@@ -56,6 +56,7 @@
+ 	{ .compatible = "qcom,kaanapali-gxclkctl" },
+ 	{ .compatible = "qcom,milos-gxclkctl" },
+ 	{ .compatible = "qcom,sm8750-gxclkctl" },
++	{ .compatible = "qcom,sun-gx_clkctl" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, gx_clkctl_kaanapali_match_table);
+diff --git a/drivers/clk/qcom/clk-rpmh.c b/drivers/clk/qcom/clk-rpmh.c
+--- a/drivers/clk/qcom/clk-rpmh.c
++++ b/drivers/clk/qcom/clk-rpmh.c
+@@ -1126,6 +1126,7 @@
+ 	{ .compatible = "qcom,sm8550-rpmh-clk", .data = &clk_rpmh_sm8550},
+ 	{ .compatible = "qcom,sm8650-rpmh-clk", .data = &clk_rpmh_sm8650},
+ 	{ .compatible = "qcom,sm8750-rpmh-clk", .data = &clk_rpmh_sm8750},
++	{ .compatible = "qcom,sun-rpmh-clk", .data = &clk_rpmh_sm8750 },
+ 	{ .compatible = "qcom,x1e80100-rpmh-clk", .data = &clk_rpmh_x1e80100},
+ 	{ }
+ };
+diff --git a/drivers/pinctrl/qcom/pinctrl-sm8750.c b/drivers/pinctrl/qcom/pinctrl-sm8750.c
+--- a/drivers/pinctrl/qcom/pinctrl-sm8750.c
++++ b/drivers/pinctrl/qcom/pinctrl-sm8750.c
+@@ -1700,6 +1700,7 @@
+ 
+ static const struct of_device_id sm8750_tlmm_of_match[] = {
+ 	{ .compatible = "qcom,sm8750-tlmm", },
++	{ .compatible = "qcom,sun-tlmm" },
+ 	{},
+ };
+ MODULE_DEVICE_TABLE(of, sm8750_tlmm_of_match);
+diff --git a/drivers/interconnect/qcom/sm8750.c b/drivers/interconnect/qcom/sm8750.c
+--- a/drivers/interconnect/qcom/sm8750.c
++++ b/drivers/interconnect/qcom/sm8750.c
+@@ -1492,19 +1492,33 @@
+ 
+ static const struct of_device_id qnoc_of_match[] = {
+ 	{ .compatible = "qcom,sm8750-aggre1-noc", .data = &sm8750_aggre1_noc},
++	{ .compatible = "qcom,sun-aggre1_noc", .data = &sm8750_aggre1_noc },
+ 	{ .compatible = "qcom,sm8750-aggre2-noc", .data = &sm8750_aggre2_noc},
++	{ .compatible = "qcom,sun-aggre2_noc", .data = &sm8750_aggre2_noc },
+ 	{ .compatible = "qcom,sm8750-clk-virt", .data = &sm8750_clk_virt},
++	{ .compatible = "qcom,sun-clk_virt", .data = &sm8750_clk_virt },
+ 	{ .compatible = "qcom,sm8750-config-noc", .data = &sm8750_config_noc},
++	{ .compatible = "qcom,sun-cnoc_cfg", .data = &sm8750_config_noc },
+ 	{ .compatible = "qcom,sm8750-cnoc-main", .data = &sm8750_cnoc_main},
++	{ .compatible = "qcom,sun-cnoc_main", .data = &sm8750_cnoc_main },
+ 	{ .compatible = "qcom,sm8750-gem-noc", .data = &sm8750_gem_noc},
++	{ .compatible = "qcom,sun-gem_noc", .data = &sm8750_gem_noc },
+ 	{ .compatible = "qcom,sm8750-lpass-ag-noc", .data = &sm8750_lpass_ag_noc},
++	{ .compatible = "qcom,sun-lpass_ag_noc", .data = &sm8750_lpass_ag_noc },
+ 	{ .compatible = "qcom,sm8750-lpass-lpiaon-noc", .data = &sm8750_lpass_lpiaon_noc},
++	{ .compatible = "qcom,sun-lpass_lpiaon_noc", .data = &sm8750_lpass_lpiaon_noc },
+ 	{ .compatible = "qcom,sm8750-lpass-lpicx-noc", .data = &sm8750_lpass_lpicx_noc},
++	{ .compatible = "qcom,sun-lpass_lpicx_noc", .data = &sm8750_lpass_lpicx_noc },
+ 	{ .compatible = "qcom,sm8750-mc-virt", .data = &sm8750_mc_virt},
++	{ .compatible = "qcom,sun-mc_virt", .data = &sm8750_mc_virt },
+ 	{ .compatible = "qcom,sm8750-mmss-noc", .data = &sm8750_mmss_noc},
++	{ .compatible = "qcom,sun-mmss_noc", .data = &sm8750_mmss_noc },
+ 	{ .compatible = "qcom,sm8750-nsp-noc", .data = &sm8750_nsp_noc},
++	{ .compatible = "qcom,sun-nsp_noc", .data = &sm8750_nsp_noc },
+ 	{ .compatible = "qcom,sm8750-pcie-anoc", .data = &sm8750_pcie_anoc},
++	{ .compatible = "qcom,sun-pcie_anoc", .data = &sm8750_pcie_anoc },
+ 	{ .compatible = "qcom,sm8750-system-noc", .data = &sm8750_system_noc},
++	{ .compatible = "qcom,sun-system_noc", .data = &sm8750_system_noc },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, qnoc_of_match);
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
+@@ -2460,6 +2460,9 @@
+ 	}, {
+ 		.compatible = "qcom,sm8750-qmp-ufs-phy",
+ 		.data = &sm8750_ufsphy_cfg,
++	}, {
++		.compatible = "qcom,ufs-phy-qmp-v4-sun",
++		.data = &sm8750_ufsphy_cfg,
+ 	},
+ 
+ 	{ },
+diff --git a/drivers/soc/qcom/llcc-qcom.c b/drivers/soc/qcom/llcc-qcom.c
+--- a/drivers/soc/qcom/llcc-qcom.c
++++ b/drivers/soc/qcom/llcc-qcom.c
+@@ -5671,6 +5671,7 @@
+ 	{ .compatible = "qcom,sm8550-llcc", .data = &sm8550_cfgs },
+ 	{ .compatible = "qcom,sm8650-llcc", .data = &sm8650_cfgs },
+ 	{ .compatible = "qcom,sm8750-llcc", .data = &sm8750_cfgs },
++	{ .compatible = "qcom,sun-llcc", .data = &sm8750_cfgs },
+ 	{ .compatible = "qcom,x1e80100-llcc", .data = &x1e80100_cfgs },
+ 	{ }
+ };
+diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
+--- a/drivers/remoteproc/qcom_q6v5_pas.c
++++ b/drivers/remoteproc/qcom_q6v5_pas.c
+@@ -1906,6 +1906,7 @@
+ 	{ .compatible = "qcom,sm8650-cdsp-pas", .data = &sm8650_cdsp_resource },
+ 	{ .compatible = "qcom,sm8650-mpss-pas", .data = &sm8650_mpss_resource },
+ 	{ .compatible = "qcom,sm8750-mpss-pas", .data = &sm8750_mpss_resource },
++	{ .compatible = "qcom,sun-modem-pas", .data = &sm8750_mpss_resource },
+ 	{ .compatible = "qcom,x1e80100-adsp-pas", .data = &x1e80100_adsp_resource },
+ 	{ .compatible = "qcom,x1e80100-cdsp-pas", .data = &x1e80100_cdsp_resource },
+ 	{ },

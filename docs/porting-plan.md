@@ -41,12 +41,23 @@ PSTORE_RAM 等）全部通过。本阶段产物只是 GKI 内核，不是可刷�
   `dist/modules-gki-7311.tar.gz`。
 - GitHub Actions `ace6-gki-7.3`（`.github/workflows/build.yml`）。
 
-### M1 — Ace 6 平台配置
+### M1 — Ace 6 平台配置（进行中）
 
 `device/ace6/base.config` 已声明 SM8750 基础平台（时钟、pinctrl、interconnect、
 RPMH/SCM/SMEM、UFS、USB PHY、SMMU、remoteproc 等）。M0 配置通过后按 ACK 7.3
 的 Kconfig 依赖逐项调通，再按原厂 `boot.load` 补齐第一阶段必需项（PMIC glink、
 TSENS、LLCC、SMMU 等）。
+
+已完成并在 CI 编译通过：
+
+- GKI 启动兼容补丁 `patches/ace6/0001-gki-boot-compat.patch`（25 个文件，
+  来自一加 13 7.3.11 移植里设备无关的部分）。
+- `qcom,sun-*` compatible 别名 `patches/ace6/0002-sm8750-sun-compat.patch`
+  （14 个上游 SM8750 驱动；Ace 6 原厂 DTS 取自 OnePlusOSS `ace_6` 分支的
+  `ktm-24851` 设备树）。详见 [sm8750-sun-compat.md](sm8750-sun-compat.md)。
+
+待办：adsp/cdsp/spss/soccp remoteproc 的 SM8750 数据、rpmhpd 与 qfprom、
+USB/PHY 其余 compatible、真机启动日志验证。
 
 ### M2 — 厂商驱动移植
 

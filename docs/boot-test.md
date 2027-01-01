@@ -11,7 +11,7 @@ ramoops/pstore 能否抓到最早失败日志。
 - Artifact：`ace6-gki-7311-22`，解压后的
   `dist/ace6-boot-test/boot.img` 与 `SHA256SUMS`、`header.txt`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,248,384 字节、
-  ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7`、
+  ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1`、
   boot signature size 0。与原厂 `boot_a` 一样是 header v4、无 ramdisk、
   无签名。
 - 内核 `Image` 含：ACK 7.3.6 + Linux v7.3.11、Ace 6 base.config、
@@ -53,8 +53,11 @@ sync
 
 ## 启动与抓日志
 
-1. 重启进入系统。预期：黑屏/停在开机早期/可能自动重启——这是正常的，因为
-   厂商模块和显示驱动不完整。
+1. 重启进入系统。预期：黑屏/停在开机早期——因为厂商模块和显示驱动不完整。
+   测试内核带 `ace6_hold_reboot=1`：程序发起的 `kernel_restart()` 会被挂起并
+   在日志里打印 `ace6: restart ... held`，**尽量不让设备自动循环重启**，方便
+   等待进入系统/ADB 抓实时日志（如果设备停在半路，长按电源键+音量上键强制
+   复位）。若自动重启来自 watchdog 等紧急路径，仍可能重启。
 2. 强制重启进入 OrangeFox recovery（按设备组合键；若完全无法进入，用
    fastboot / EDL 回退到原厂 boot_a）。
 3. 在 recovery 终端保存内核日志（不存在就跳过）：

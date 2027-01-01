@@ -42,7 +42,25 @@ if [ -f "$NOTIF/panel_event_notifier.c" ]; then
 	echo "probe: panel_event_notifier build OK"
 fi
 
-# 2) HBP common core only (chips/ subdir is skipped for this probe).
+# 2) touchpanel_notify (oplus_bsp_tp_notify.ko): exports
+#    touchpanel_event_call_notifier that oplus_hbp_core links against.
+TPNOTIFY=$VENDOR/vendor/oplus/kernel/touchpanel/touchpanel_notify
+TPNOTIFY_SYM=""
+if [ -d "$TPNOTIFY" ]; then
+	echo "probe: building oplus_bsp_tp_notify.ko"
+	if ! make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ KCFLAGS=-Wno-error \
+		M="$TPNOTIFY" CONFIG_TOUCHPANEL_NOTIFY=m modules \
+		>"$DEST/tp-notify-build.log" 2>&1; then
+		echo "probe: touchpanel_notify build FAILED:"
+		grep -nE 'error:|fatal error:|undefined' "$DEST/tp-notify-build.log" | head -20 || true
+		exit 1
+	fi
+	TPNOTIFY_SYM="$TPNOTIFY/Module.symvers"
+	echo "probe: touchpanel_notify build OK"
+fi
+
+# 3) HBP common core only (chips/ subdir is skipped for this probe).
 # The HBP Makefile pulls in every chip driver with `obj-y += chips/`; for this
 # probe build only the common core module, so drop that subdir from the
 # fetched (CI) copy. Chip drivers are ported separately in M2.
@@ -54,7 +72,9 @@ fi
 # -include compat header: strncpy() was removed from the 7.3 kernel API
 HBP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DCONFIG_QCOM_PANEL_EVENT_NOTIFIER=1 -I$NOTIF/include -I$VENDOR/$MODDIR"
 EXTRA_SYMS=()
-[ -n "$NOTIF_SYM" ] && EXTRA_SYMS=(KBUILD_EXTRA_SYMBOLS="$NOTIF_SYM")
+SYMS="$NOTIF_SYM"
+[ -n "$TPNOTIFY_SYM" ] && SYMS="$SYMS $TPNOTIFY_SYM"
+[ -n "${SYMS// /}" ] && EXTRA_SYMS=(KBUILD_EXTRA_SYMBOLS="$SYMS")
 make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 	KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$HBP_CFLAGS" "${EXTRA_SYMS[@]}" \
 	M="$VENDOR/$MODDIR" CONFIG_TOUCHSCREEN_HBP_CORE=m modules \
@@ -67,4 +87,7 @@ if [ "$rc" -ne 0 ]; then
 fi
 echo "probe: HBP build OK"
 find "$VENDOR/$MODDIR" -name '*.ko' -exec cp -v {} "$DEST/" \;
+for ko in "$NOTIF/panel_event_notifier.ko" "$TPNOTIFY/oplus_bsp_tp_notify.ko"; do
+	[ -f "$ko" ] && cp -v "$ko" "$DEST/"
+done
 ls -lh "$DEST"

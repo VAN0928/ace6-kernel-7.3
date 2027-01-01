@@ -1,4 +1,4 @@
-# 首次真机启动测试包（boot-only）
+﻿# 首次真机启动测试包（boot-only）
 
 **状态**：这是第一次真机试启动用的测试镜像，不是可用系统。目前只编译通过了
 GKI 内核 + 5 个厂商模块（HBP 触摸栈 4 个、`ufcs_class.ko`）；显示、充电主模块
@@ -7,8 +7,8 @@ ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53136081280](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53136081280)
-- Artifact：`ace6-gki-7311-22`，解压后的
+- CI run：[53157760541](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53157760541)
+- Artifact：`ace6-gki-7311-33`，解压后的
   `dist/ace6-boot-test/boot.img` 与 `SHA256SUMS`、`header.txt`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,248,384 字节、
   ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1`、
@@ -17,7 +17,7 @@ ramoops/pstore 能否抓到最早失败日志。
 - 内核 `Image` 含：ACK 7.3.6 + Linux v7.3.11、Ace 6 base.config、
   `patches/ace6/0001-gki-boot-compat.patch`（含 `ace6_modload_tolerate`
   模块加载容错）、`0002-sm8750-sun-compat.patch`（17 个驱动的 sun/USB 别名）、
-  `0003-ramoops-qcom.patch`（绑定原厂 `qcom,ramoops` / `memory-region`）。
+  `0003-ramoops-qcom.patch`（绑定原厂 `qcom,ramoops` / `memory-region`）、`0004-hold-reboot-debug.patch`（`ace6_hold_reboot=1` 调试开关）。
 
 ## 刷前确认
 

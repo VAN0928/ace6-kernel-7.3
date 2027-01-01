@@ -1,4 +1,4 @@
-# 一加 Ace 6 · Linux 7.3 内核移植
+﻿# 一加 Ace 6 · Linux 7.3 内核移植
 
 给一加 Ace 6（PLQ110 / ktm，骁龙 8 Elite / SM8750，ColorOS 17 / Android 17）
 移植 Linux 7.3 LTS 内核的独立项目。参考已跑通的
@@ -54,10 +54,10 @@
   `base.config` 增加了 `CONFIG_PHY_QCOM_M31_EUSB=y`，已由
   [run 53126600620](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53126600620)
   编译验证（`7.3.11-ace6`）。USB 实际功能仍需真机验证。
-- **M3 首次测试镜像（仅供试启动）**：[run 53136081280](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53136081280)
+- **M3 首次测试镜像（仅供试启动）**：[run 53157760541](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53157760541)
   已用 AOSP mkbootimg 产出 header v4 的 `dist/ace6-boot-test/boot.img`
-  （artifact `ace6-gki-7311-22`，kernel 39,248,384 字节、无 ramdisk、无签名、
-  cmdline `ace6_modload_tolerate=1 loglevel=7`）；内核新增
+  （artifact `ace6-gki-7311-33`，kernel 39,248,384 字节、无 ramdisk、无签名、
+  cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1`）；内核新增
   `patches/ace6/0003-ramoops-qcom.patch` 绑定原厂 `qcom,ramoops` 节点抓日志。
   **这不是可用系统**，刷机步骤、抓日志与回滚见 [docs/boot-test.md](docs/boot-test.md)。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。

@@ -91,6 +91,31 @@
 - `oplus_chg_v2.ko` 仍未编过；成功模块仍是 5 个（HBP 4 + `ufcs_class`）。
 - 本轮 run 23 同时也重新产出了 boot-only 测试镜像
   `dist/ace6-boot-test/boot.img`（同 run 22 参数）。
+
+### oplus_chg_v2：C 编译通过，只剩 modpost（run 53142588266 / artifact ace6-gki-7311-26）
+
+- 通过 `vendor-compat/ace6_vendor_compat.h` 增加 7.3 兼容宏后，`oplus_chg_v2`
+  **所有 C 源文件编译通过**（没有 compile error）；但 modpost 仍失败，因为以下
+  符号由其它厂商模块提供，当前试编没编/没传：
+  - `get_boot_mode`、`get_eng_version`、`get_Operator_Version`、`get_project`
+    （OnePlusOSS boot/project-info 模块）；
+  - `ufcs_reg_event_notifier`、`ufcs_unreg_event_notifier`
+    （可由我们已编过的 `ufcs_class.ko` 提供；需要把它的 `Module.symvers`
+    传给 `oplus_chg_v2` 的 `KBUILD_EXTRA_SYMBOLS`）；
+  - `oplus_chg_ic_debug_get_func`、`oplus_chg_ic_debug_get_func_data`、
+    `oplus_chg_ic_debug_set_func_data`（charger debug/IC debug 相关模块）；
+  - `register_device_proc`（设备信息/回调注册模块）。
+- 本轮新增的兼容 shim：`del_timer/del_timer_sync`→`timer_delete*`、
+  `from_timer`→`timer_container_of`、`wakeup_source_remove`→
+  `wakeup_source_unregister`、`alarm_start_relative`→`alarm_start_timer(...,true)`、
+  `ida_simple_get/remove`→`ida_alloc_range/ida_free`、旧式
+  `alarm_init` 回调包装、`FB_EVENT_BLANK` 常量；以及
+  `-DCONFIG_OPLUS_CHG_IC_DEBUG=1`。
+- 试编副本里把 charger `Makefile` 第 218 行的 `Makefile.json-build` include
+  从 `$(srctree)/$(src)` 改成 `$(M)`，解决了 out-of-tree 路径错误。
+- 尚未产出一个可加载的 `oplus_chg_v2.ko`：还差把这些依赖模块一起编出并
+  传符号表；触摸栈 4 模块与 `ufcs_class.ko` 仍编译通过，boot-only 测试镜像
+  仍正常生成。
 - S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
   `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
   目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在

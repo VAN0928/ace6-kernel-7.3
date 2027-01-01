@@ -89,3 +89,18 @@ sync
 
 仍在早期阶段：重启失败、黑屏、反复重启都可能发生；务必先确认备份与回退方式，
 不要拿无法承受数据丢失的设备测试。
+
+## 2027-01-02 真机测试记录（run 33/34，带 `ace6_hold_reboot=1`）
+
+- 刷入测试 boot 镜像后，手机**没有自动重启**（`ace6_hold_reboot` 生效，说明之前
+  的自动重启是程序调用 `kernel_restart()` 触发的）。
+- 停住时**电脑上没有 ADB 设备**，无法用 `adb shell dmesg` 抓实时日志；屏幕无输出。
+- 从 OrangeFox recovery 的 `/sys/fs/pstore/console-ramoops-0` 复制出的文件
+  约 253,936 字节，内容逐字节损坏（不是压缩流），只能辨认出约 1.4 秒处的
+  `rpmh-regulator`、`OPLUS_CHG`、`zram`、`libfdt`、`touch-hbp` 等启动片段。
+  这更可能是 recovery 自己的 6.6 内核写/读的日志（与 7.3 的 ramoops 区域/格式
+  不一致），或 stock 6.6 内核按旧格式读 7.3 写的 ramoops；**不能作为测试内核
+  日志使用**。需要新的日志抓取通道（USB/ADB 起来，或自定义 initramfs 转存）。
+- 此前还拿到过一份约 249,840 字节的 `console-ramoops-0`，同样损坏，能辨认到
+  约 11.5 秒处反复出现 `gdsc ... sync_state() pending due to ...`，无法确定
+  更晚的失败点。

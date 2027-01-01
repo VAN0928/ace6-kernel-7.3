@@ -73,8 +73,13 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/linux/soc/qcom/msm_mmrm.h \
 		include/linux/gunyah/gh_rm_drv.h \
 		include/linux/gunyah/gh_msgq.h \
+		include/linux/gunyah/gh_common.h \
 		include/linux/soc/qcom/altmode-glink.h \
-		include/linux/soc/qcom/wcd939x-i2c.h; do
+		include/linux/soc/qcom/wcd939x-i2c.h \
+		include/linux/qcom-iommu-util.h \
+		include/soc/qcom/crm.h \
+		include/linux/usb/dwc3-msm.h \
+		include/soc/qcom/minidump.h; do
 		mkdir -p "$MSM_INC/$(dirname "$h")"
 		curl -fsSL --retry 3 -o "$MSM_INC/$h" "$RAW/$h" || {
 			echo "fetch: failed to download $h" >&2; exit 1; }

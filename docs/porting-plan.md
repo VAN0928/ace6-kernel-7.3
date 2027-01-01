@@ -54,7 +54,10 @@ TSENS、LLCC、SMMU 等）。
   来自一加 13 7.3.11 移植里设备无关的部分）。
 - `qcom,sun-*` compatible 别名 `patches/ace6/0002-sm8750-sun-compat.patch`
   （14 个上游 SM8750 驱动；Ace 6 原厂 DTS 取自 OnePlusOSS `ace_6` 分支的
-  `ktm-24851` 设备树）。详见 [sm8750-sun-compat.md](sm8750-sun-compat.md)。
+  `ktm-24851` 设备树），与上面的启动兼容补丁一起由
+  [run 53107974348](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53107974348)
+  构建通过（`7.3.11-ace6`，artifact `ace6-gki-7311-5`）。
+  详见 [sm8750-sun-compat.md](sm8750-sun-compat.md)。
 
 待办：adsp/cdsp/spss/soccp remoteproc 的 SM8750 数据、rpmhpd 与 qfprom、
 USB/PHY 其余 compatible、真机启动日志验证。

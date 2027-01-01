@@ -34,7 +34,9 @@
      原厂 DTS 核对后，给 14 个上游 SM8750 驱动追加 `qcom,sun-*`
      compatible 别名（gcc/camcc/dispcc/gpucc/videocc/tcsrcc/gxclkctl/
      cambistmclkcc/rpmh-clk、tlmm、14 个 interconnect、UFS QMP PHY、
-     LLCC、modem remoteproc），详见 [docs/sm8750-sun-compat.md](docs/sm8750-sun-compat.md)。
+     LLCC、modem remoteproc），详见 [docs/sm8750-sun-compat.md](docs/sm8750-sun-compat.md)；
+     已由 [run 53107974348](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53107974348)
+     构建通过（产物 artifact `ace6-gki-7311-5`）。
   仍需做：adsp/cdsp remoteproc、rpmhpd、qfprom 等别名/数据核对；
   以上都只经过编译验证，尚未上真机。
 - M2：OnePlusOSS `ace_6` 驱动移植（SoC 基础 → UFS/USB → 显示 → 触摸 → 充电），

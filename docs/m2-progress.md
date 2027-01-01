@@ -69,6 +69,28 @@
   - `Makefile.json-build` 在 out-of-tree 直接 make 环境下路径不对（
     `src/common/././Makefile.json-build`），可能需要模拟 Kleaf 变量或补副本。
 - 本轮没有新增成功模块：仍是 5 个（HBP 4 个 + `ufcs_class.ko`）。
+
+### oplus_chg_v2 后续（run 53137706943 / artifact ace6-gki-7311-23）
+
+- 之前缺失的 `soc/oplus/system/boot_mode.h`、`oplus_project.h` 实际来自
+  OnePlusOSS modules 仓库 `vendor/oplus/kernel/boot/include/`；`device_info.h`
+  在 msm-kernel 里是指向 vendor 树的符号链接，真实文件是 modules 仓库
+  `vendor/oplus/kernel/device_info/device_info/device_info.h`。`fetch.sh` 现在
+  把这些官方真实头文件放到 `src/vendor-msm-include/include/soc/oplus/` 下，
+  并加了 `charger/test-kit`、`boot/include`、`device_info` 的 include 路径。
+- 头文件缺失基本清除，剩余的编译错误变成 7.3 的 API/配置差异：
+  - `fortify`/timer API：`from_timer`、`del_timer` 在 7.3 中已无（timer 重构，
+    应改用 `timer_container_of`/`timer_delete` 等）。
+  - `wakeup_source_remove` 已不存在（应使用 `wakeup_source_unregister` 等）。
+  - `alarm_start_relative`、`enum alarmtimer_restart`/`ALARMTIMER_NORESTART`
+    未声明（可能缺 `<linux/alarmtimer.h>` 或 API 改动）。
+  - `FB_EVENT_BLANK` 未声明（`<linux/fb.h>`/fb notifier 在 7.3 有变化）。
+  - `hal/oplus_chg_ic.c`：`OPLUS_CHG_IC_VIRQ_CLIENT_MAX` 未定义、
+    `oplus_chg_ic_call` 未声明/类型冲突。
+  - 仍有 `Makefile.json-build` 路径问题（`src/common/././Makefile.json-build`）。
+- `oplus_chg_v2.ko` 仍未编过；成功模块仍是 5 个（HBP 4 + `ufcs_class`）。
+- 本轮 run 23 同时也重新产出了 boot-only 测试镜像
+  `dist/ace6-boot-test/boot.img`（同 run 22 参数）。
 - S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
   `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
   目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在

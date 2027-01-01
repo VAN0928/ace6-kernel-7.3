@@ -44,6 +44,31 @@
   `vendor-compat/ace6_vendor_compat.h` 里加了 `hrtimer_init -> hrtimer_setup`
   的 shim（保留厂商在 init 之后赋 `timer->function` 的写法）。
   充电主模块 `oplus_chg_v2.ko`（几十个源文件）还没开始试编。
+
+### oplus_chg_v2 本体试编（run 53133247957 / artifact ace6-gki-7311-20）
+
+`scripts/build_vendor_probe.sh` 增加充电主模块探测后，已确认：
+
+- 用官方 `vendor/oplus/kernel/charger/v2/scripts/ic_cfg_parse.py` 从
+  `config/oplus_chg_ic.json` + `config/ic/*.json` 可以在 CI 生成
+  `oplus_chg_ic_cfg.h`（67,518 字节）和 `oplus_chg_ic_cfg_str.h`；本地也用
+  自带 Python 验证过生成成功。这是官方 Kleaf `gen_oplus_chg_ic_cfg.bzl`
+  调用的同一个生成器。
+- `oplus_chg_v2` 本体仍失败，错误分组：
+  - 从 OnePlusOSS msm-kernel `include/` 下载的 `soc/oplus/system/boot_mode.h`
+    与 `oplus_project.h` 是转发头，继续 include `soc/oplus/boot/boot_mode.h`、
+    `soc/oplus/boot/oplus_project.h`（真实定义应在 OnePlusOSS common/msm 的
+    另一路径，待定位）。
+  - `include/soc/oplus/device_info.h` 通过 contents API 取下来的是一个符号链接
+    的目标路径文本，不是头文件内容（导致 “expected identifier or '('”）；需要
+    下载真实文件或对应模块头。
+  - 缺 `test-kit.h`（同仓库 `charger/test-kit` 目录，需加 include 路径）。
+  - `oplus_chg_ic_cfg_str.h` 生成的代码里用到 `oplus_chg_ic_type_text` 与
+    `OPLUS_CHG_IC_VIRQ_CLIENT_MAX`，在 7.3 试编配置下未定义；`hal/oplus_chg_ic.c`
+    调用 `oplus_chg_ic_call` 与 `register_device_proc` 需对应声明/宏。
+  - `Makefile.json-build` 在 out-of-tree 直接 make 环境下路径不对（
+    `src/common/././Makefile.json-build`），可能需要模拟 Kleaf 变量或补副本。
+- 本轮没有新增成功模块：仍是 5 个（HBP 4 个 + `ufcs_class.ko`）。
 - S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
   `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
   目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在

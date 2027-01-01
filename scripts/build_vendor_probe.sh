@@ -90,4 +90,29 @@ find "$VENDOR/$MODDIR" -name '*.ko' -exec cp -v {} "$DEST/" \;
 for ko in "$NOTIF/panel_event_notifier.ko" "$TPNOTIFY/oplus_bsp_tp_notify.ko"; do
 	[ -f "$ko" ] && cp -v "$ko" "$DEST/"
 done
+
+# 4) S3910 touch chip driver (Ace 6's HBP chip, oplus_bsp_tp_hbp_syna_s3910.ko).
+#    Probe only: collect 7.3 compile errors; failure is reported but does not
+#    discard the modules already built above.
+S3910=$VENDOR/$MODDIR/chips/synaptics/s3910
+S3910_RC=0
+if [ -d "$S3910" ]; then
+	echo "probe: building S3910 chip module"
+	S3910_LOG=$DEST/s3910-build.log
+	S3910_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DCONFIG_QCOM_PANEL_EVENT_NOTIFIER=1 -I$NOTIF/include -I$VENDOR/$MODDIR -I$S3910"
+	S3910_SYMS="$SYMS $VENDOR/$MODDIR/Module.symvers"
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$S3910_CFLAGS" \
+		KBUILD_EXTRA_SYMBOLS="$S3910_SYMS" \
+		M="$S3910" CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m modules \
+		>"$S3910_LOG" 2>&1; then
+		echo "probe: S3910 build OK"
+		find "$S3910" -name '*.ko' -exec cp -v {} "$DEST/" \;
+	else
+		S3910_RC=1
+		echo "probe: S3910 build FAILED; first errors:"
+		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$S3910_LOG" | head -40 || true
+	fi
+fi
 ls -lh "$DEST"
+exit "$S3910_RC"

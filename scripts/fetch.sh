@@ -65,6 +65,21 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 	done
 	cp "$ROOT/vendor-compat/panel_event_notifier.Makefile" "$NOTIF/Makefile"
 	echo "fetched QCOM panel_event_notifier files (pin ${MSM_PIN:0:10}) -> $NOTIF"
+	# Headers the OnePlusOSS display driver includes from the msm-kernel tree
+	# (same ace_6 commit). Only the files needed so far are fetched.
+	MSM_INC=src/vendor-msm-include
+	for h in \
+		include/linux/hdcp_qseecom.h \
+		include/linux/soc/qcom/msm_mmrm.h \
+		include/linux/gunyah/gh_rm_drv.h \
+		include/linux/gunyah/gh_msgq.h \
+		include/linux/soc/qcom/altmode-glink.h \
+		include/linux/soc/qcom/wcd939x-i2c.h; do
+		mkdir -p "$MSM_INC/$(dirname "$h")"
+		curl -fsSL --retry 3 -o "$MSM_INC/$h" "$RAW/$h" || {
+			echo "fetch: failed to download $h" >&2; exit 1; }
+	done
+	echo "fetched msm-kernel display headers (pin ${MSM_PIN:0:10}) -> $MSM_INC"
 else
 	echo "vendor sources skipped (FETCH_VENDOR=1 fetches OnePlusOSS ace_6 modules/common/msm)"
 fi

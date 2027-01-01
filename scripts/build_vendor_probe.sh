@@ -124,7 +124,10 @@ DISP_RC=0
 if [ -d "$DISP/msm" ]; then
 	echo "probe: building display msm_drm module"
 	DISP_LOG=$DEST/display-build.log
-	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h"
+	# The display Kbuild adds its own -Werror (CDEFINES); relax it for the
+	# probe in the fetched copy only so all real errors are visible.
+	sed -i 's/-Werror/-Wno-error/g' "$DISP/msm/Kbuild"
+	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/msm_ext_display/include"
 	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$DISP_CFLAGS" \
 		M="$DISP/msm" DISPLAY_ROOT="$DISP" CONFIG_ARCH_SUN=y \

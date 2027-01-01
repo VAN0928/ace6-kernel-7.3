@@ -1,8 +1,8 @@
 # M2 厂商驱动试编记录（OnePlusOSS ace_6）
 
-## 当前结果（2026-01-01，run 53116550763，artifact ace6-gki-7311-11）
+## 当前结果（2026-01-01，run 53117887425，artifact ace6-gki-7311-12）
 
-在 `7.3.11-ace6` GKI 上**首次编译出 3 个厂商模块**（只验证了编译 + modpost，
+在 `7.3.11-ace6` GKI 上已**编译出 4 个厂商模块**（只验证了编译 + modpost，
 尚未做 modinfo/insmod/真机测试）：
 
 | 模块 | 来源 | 大小 | 说明 |
@@ -10,8 +10,9 @@
 | `oplus_hbp_core.ko` | `vendor/oplus/kernel/tp/hbp/hbp` | 2.2 MB | HBP 触摸公共核心；试编时跳过 `chips/` 子目录（S3910 等芯片驱动另做） |
 | `oplus_bsp_tp_notify.ko` | `vendor/oplus/kernel/touchpanel/touchpanel_notify` | 114 KB | 导出 `touchpanel_event_call_notifier` 等符号 |
 | `panel_event_notifier.ko` | OnePlusOSS msm-kernel `drivers/soc/qcom/panel_event_notifier.c` | 195 KB | QCOM 面板事件通知（`CONFIG_QCOM_PANEL_EVENT_NOTIFIER=1`） |
+| `oplus_bsp_tp_hbp_syna_s3910.ko` | `vendor/oplus/kernel/tp/hbp/hbp/chips/synaptics/s3910` | 2.0 MB | Synaptics S3910 HBP 触摸芯片驱动；已含 tcm v1/v2/base/touch/reflash/romboot，一次试编通过 |
 
-产物在 artifact `ace6-gki-7311-11` 的 `dist/vendor-probe/`。HBP 编译日志在
+产物在 artifact `ace6-gki-7311-12` 的 `dist/vendor-probe/`。HBP 编译日志在
 `dist/vendor-probe/hbp-build.log`。
 
 ## 已做的移植性处理
@@ -35,6 +36,10 @@
     `KBUILD_EXTRA_SYMBOLS` 传两个依赖模块的 `Module.symvers`。
 - 这些都是**试编**：尚未写成正式的源码补丁（vendor patch），也没有做
   `modinfo` / `insmod` / 真机验证。
+- S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
+  `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
+  目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在
+  `dist/vendor-probe/s3910-build.log`。
 
 ## 过程中定位并解决的问题
 
@@ -53,8 +58,8 @@
 ## 下一步
 
 - 把试编里的临时 sed/宏/兼容 shim 变成正式、可审查的补丁（vendor 源码 patch）。
-- 移植 HBP 的芯片驱动（`chips/synaptics/s3910`、`chips/focal` 等），完成真实
-  触摸驱动；目前仍不能触摸。
+- S3910 只验证了编译；仍需要 `/lib/modules` 加载、DT 匹配（`st,fts` /
+  `synaptics_tcm_hbp` 节点）和真机触摸测试。其他芯片（focal/goodix）未编。
 - 按同样方式推进 SoC/显示/充电模块；目前仅 3 个模块、远未到可启动。
 - 真机测试（先在 recovery/fastboot 临时启动，抓 pstore）。
 

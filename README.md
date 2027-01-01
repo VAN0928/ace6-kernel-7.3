@@ -41,10 +41,11 @@
   以上都只经过编译验证，尚未上真机。
 - M2：OnePlusOSS `ace_6` 驱动移植（SoC 基础 → UFS/USB → 显示 → 触摸 → 充电），
   按一加 13 的经验拆 `soc` / `media` / `vendor` / `audcam` 四个阶段。
-  **已开始并有首批编译产物**：[run 53116550763](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53116550763)
-  在 `7.3.11-ace6` 上编出了 `oplus_hbp_core.ko`（HBP 触摸核心，试编时跳过
-  `chips/` 芯片子目录）、`oplus_bsp_tp_notify.ko`、`panel_event_notifier.ko`
-  （artifact `ace6-gki-7311-11` 的 `dist/vendor-probe/`）。只经过编译/modpost，
+  **已开始并有首批编译产物**：[run 53117887425](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53117887425)
+  在 `7.3.11-ace6` 上编出了 4 个厂商模块：`oplus_hbp_core.ko`（HBP 触摸核心）、
+  `oplus_bsp_tp_hbp_syna_s3910.ko`（Synaptics S3910 触摸芯片，2.0 MB）、
+  `oplus_bsp_tp_notify.ko`、`panel_event_notifier.ko`
+  （artifact `ace6-gki-7311-12` 的 `dist/vendor-probe/`）。只经过编译/modpost，
   未做 modinfo/insmod 或真机测试，也还不能触摸；详见
   [docs/m2-progress.md](docs/m2-progress.md)。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。

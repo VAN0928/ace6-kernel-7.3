@@ -1,0 +1,88 @@
+# 首次真机启动测试包（boot-only）
+
+**状态**：这是第一次真机试启动用的测试镜像，不是可用系统。目前只编译通过了
+GKI 内核 + 5 个厂商模块（HBP 触摸栈 4 个、`ufcs_class.ko`）；显示、充电主模块
+等大量驱动还没有，**大概率到不了 ColorOS**。它的目的是验证内核能否启动以及
+ramoops/pstore 能否抓到最早失败日志。
+
+## 产物
+
+- CI run：[53136081280](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53136081280)
+- Artifact：`ace6-gki-7311-22`，解压后的
+  `dist/ace6-boot-test/boot.img` 与 `SHA256SUMS`、`header.txt`。
+- 已校验的头部：`ANDROID!`、header version 4、kernel size 39,248,384 字节、
+  ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7`、
+  boot signature size 0。与原厂 `boot_a` 一样是 header v4、无 ramdisk、
+  无签名。
+- 内核 `Image` 含：ACK 7.3.6 + Linux v7.3.11、Ace 6 base.config、
+  `patches/ace6/0001-gki-boot-compat.patch`（含 `ace6_modload_tolerate`
+  模块加载容错）、`0002-sm8750-sun-compat.patch`（17 个驱动的 sun/USB 别名）、
+  `0003-ramoops-qcom.patch`（绑定原厂 `qcom,ramoops` / `memory-region`）。
+
+## 刷前确认
+
+- Bootloader 已解锁，当前槽位为 `a`，且已有 OrangeFox recovery 或别的回退手段。
+- 设备上/电脑上保留了当前系统原厂的 `boot_a` 备份（以及 `init_boot`、
+  `vendor_boot`、`dtbo`、`vbmeta`、`vendor_dlkm`、`system_dlkm` 等完整备份）。
+- 不要格式化 data；本测试不写 `init_boot_a`、`vendor_boot_a`、`dtbo_a`、
+  `vbmeta_a`，只写 `boot_a`。
+- 如果设备开启了 AVB 校验，未签名 boot 可能被拒绝启动，需要先了解自己的
+  vbmeta/解锁状态再决定是否测试。
+
+## 刷入（任选其一，都会覆盖 boot_a 当前内核）
+
+先把 `boot.img` 放到手机 `/sdcard/ace6-boot-test/boot.img`。
+
+在 OrangeFox recovery 的终端里（先备份当前 boot_a）：
+
+```sh
+mkdir -p /sdcard/ace6-boot-test-backup
+dd if=/dev/block/bootdevice/by-name/boot_a of=/sdcard/ace6-boot-test-backup/boot_a.img bs=1M
+sync
+```
+
+确认备份大小与分区一致后刷入：
+
+```sh
+dd if=/sdcard/ace6-boot-test/boot.img of=/dev/block/bootdevice/by-name/boot_a bs=1M
+sync
+```
+
+或在 fastboot 模式下执行 `fastboot flash boot_a boot.img`（确认当前活动槽位
+为 a）。
+
+## 启动与抓日志
+
+1. 重启进入系统。预期：黑屏/停在开机早期/可能自动重启——这是正常的，因为
+   厂商模块和显示驱动不完整。
+2. 强制重启进入 OrangeFox recovery（按设备组合键；若完全无法进入，用
+   fastboot / EDL 回退到原厂 boot_a）。
+3. 在 recovery 终端保存内核日志（不存在就跳过）：
+
+   ```sh
+   mkdir -p /sdcard/Download
+   cp /sys/fs/pstore/console-ramoops-0 /sdcard/Download/ace6-7.3-console.log
+   cp /sys/fs/pstore/pmsg-ramoops-0 /sdcard/Download/ace6-7.3-pmsg.log
+   ```
+
+   recovery 里 `/sys/fs/pstore` 是否能看到这次启动的 ramoops 日志取决于
+   recovery 内核是否使用同一块 reserved memory；如果没有，可以回到原厂系统
+   后再找 `pstore`（若已 root），或者把现象告诉我再调日志方案。
+4. 把抓到的日志文件交给 AI 分析。
+
+## 回滚
+
+在 OrangeFox 终端：
+
+```sh
+dd if=/sdcard/ace6-boot-test-backup/boot_a.img of=/dev/block/bootdevice/by-name/boot_a bs=1M
+sync
+```
+
+或 fastboot 刷回原厂/之前备份的 `boot_a.img`。本测试从未写 `init_boot_a`，
+无需恢复它。
+
+## 风险
+
+仍在早期阶段：重启失败、黑屏、反复重启都可能发生；务必先确认备份与回退方式，
+不要拿无法承受数据丢失的设备测试。

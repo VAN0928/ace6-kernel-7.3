@@ -54,6 +54,12 @@
   `base.config` 增加了 `CONFIG_PHY_QCOM_M31_EUSB=y`，已由
   [run 53126600620](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53126600620)
   编译验证（`7.3.11-ace6`）。USB 实际功能仍需真机验证。
+- **M3 首次测试镜像（仅供试启动）**：[run 53136081280](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53136081280)
+  已用 AOSP mkbootimg 产出 header v4 的 `dist/ace6-boot-test/boot.img`
+  （artifact `ace6-gki-7311-22`，kernel 39,248,384 字节、无 ramdisk、无签名、
+  cmdline `ace6_modload_tolerate=1 loglevel=7`）；内核新增
+  `patches/ace6/0003-ramoops-qcom.patch` 绑定原厂 `qcom,ramoops` 节点抓日志。
+  **这不是可用系统**，刷机步骤、抓日志与回滚见 [docs/boot-test.md](docs/boot-test.md)。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。
 
 路线细节见 [docs/porting-plan.md](docs/porting-plan.md)。

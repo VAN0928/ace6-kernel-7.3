@@ -23,6 +23,13 @@ export LC_ALL=C.UTF-8 RUSTUP_TOOLCHAIN=1.98.1 LIBCLANG_PATH=/usr/lib/llvm-22/lib
 export KBUILD_BUILD_USER=ace6 KBUILD_BUILD_HOST=ace6-ci KBUILD_BUILD_VERSION=1
 
 echo "probe: building $MODDIR (CONFIG_TOUCHSCREEN_HBP_CORE=m) against 7.3.11-ace6"
+# The HBP Makefile pulls in every chip driver with `obj-y += chips/`; for this
+# probe build only the common core module, so drop that subdir from the
+# fetched (CI) copy. Chip drivers are ported separately in M2.
+if grep -q '^obj-y += chips/$' "$VENDOR/$MODDIR/Makefile"; then
+	sed -i '\|^obj-y += chips/$|d' "$VENDOR/$MODDIR/Makefile"
+	echo "probe: disabled chips/ subdir in fetched HBP Makefile"
+fi
 make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 	KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ \
 	M="$VENDOR/$MODDIR" CONFIG_TOUCHSCREEN_HBP_CORE=m modules \

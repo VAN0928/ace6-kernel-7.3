@@ -105,6 +105,8 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 	   "$MSM_INC/include/soc/oplus/boot/oplus_project.h"
 	cp "$MODS/vendor/oplus/kernel/device_info/device_info/device_info.h" \
 	   "$MSM_INC/include/soc/oplus/device_info.h"
+	cp "$MODS/vendor/qcom/opensource/display-drivers/oplus/common/trackpoint/oplus_trackpoint_report.h" \
+	   "$MSM_INC/include/soc/oplus/oplus_trackpoint_report.h"
 	echo "installed real oplus boot/device_info headers -> $MSM_INC"
 else
 	echo "vendor sources skipped (FETCH_VENDOR=1 fetches OnePlusOSS ace_6 modules/common/msm)"

@@ -238,7 +238,7 @@ if [ -d "$CHG" ]; then
 	}
 	CHG_SYMS="$PROV_SYMS"
 	[ -s "$UFCS/Module.symvers" ] && CHG_SYMS="$CHG_SYMS $UFCS/Module.symvers"
-	if python3 -c "import sys" && make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$CHG_CFLAGS" \
 		KBUILD_EXTRA_SYMBOLS="$CHG_SYMS" \
 		M="$CHG" CONFIG_OPLUS_CHG_V2=m CONFIG_OPLUS_CHG_IC_DEBUG=y modules \
@@ -250,6 +250,26 @@ if [ -d "$CHG" ]; then
 		echo "probe: oplus_chg_v2 build FAILED; first errors:"
 		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$CHG_LOG" | head -40 || true
 	fi
+fi
+if command -v modinfo >/dev/null 2>&1; then
+	{
+		echo "kernel.release=$(cat "$OUT/include/config/kernel.release")"
+		for ko in "$DEST"/*.ko; do
+			[ -f "$ko" ] || continue
+			printf '%s | vermagic=%s | depends=%s\n' "$(basename "$ko")" \
+				"$(modinfo -F vermagic "$ko" 2>/dev/null)" \
+				"$(modinfo -F depends "$ko" 2>/dev/null)"
+		done
+	} > "$DEST/MANIFEST.txt"
+	echo "probe: module manifest:"
+	cat "$DEST/MANIFEST.txt"
+	bad=0
+	while IFS= read -r line; do
+		case "$line" in
+			*.ko\ \|*) case "$line" in *vermagic=7.3.11-ace6*) ;; *) bad=1; echo "BAD VERMAGIC: $line";; esac ;;
+		esac
+	done < "$DEST/MANIFEST.txt"
+	[ "$bad" = 0 ] || PROV_RC=1
 fi
 ls -lh "$DEST"
 if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$PROV_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi

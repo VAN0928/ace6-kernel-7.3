@@ -79,6 +79,8 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/linux/qcom-iommu-util.h \
 		include/soc/qcom/crm.h \
 		include/soc/qcom/of_common.h \
+		include/soc/qcom/secure_buffer.h \
+		include/linux/gunyah/gh_irq_lend.h \
 		include/linux/usb/dwc3-msm.h \
 		include/soc/qcom/minidump.h \
 		include/soc/oplus/system/boot_mode.h \

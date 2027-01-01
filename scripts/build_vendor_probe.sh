@@ -23,6 +23,26 @@ export LC_ALL=C.UTF-8 RUSTUP_TOOLCHAIN=1.98.1 LIBCLANG_PATH=/usr/lib/llvm-22/lib
 export KBUILD_BUILD_USER=ace6 KBUILD_BUILD_HOST=ace6-ci KBUILD_BUILD_VERSION=1
 
 echo "probe: building $MODDIR (CONFIG_TOUCHSCREEN_HBP_CORE=m) against 7.3.11-ace6"
+
+# 1) QCOM panel-event notifier (OnePlusOSS msm-kernel GPL source, fetched by
+#    scripts/fetch.sh into src/vendor-panel-notifier). HBP's QCOM display
+#    notifier path needs its exported symbols.
+NOTIF=$ROOT/src/vendor-panel-notifier
+NOTIF_SYM=""
+if [ -f "$NOTIF/panel_event_notifier.c" ]; then
+	echo "probe: building panel_event_notifier.ko"
+	if ! make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ KCFLAGS=-Wno-error \
+		M="$NOTIF" modules >"$DEST/panel-notifier-build.log" 2>&1; then
+		echo "probe: panel_event_notifier build FAILED:"
+		grep -nE 'error:|fatal error:|undefined' "$DEST/panel-notifier-build.log" | head -20 || true
+		exit 1
+	fi
+	NOTIF_SYM="$NOTIF/Module.symvers"
+	echo "probe: panel_event_notifier build OK"
+fi
+
+# 2) HBP common core only (chips/ subdir is skipped for this probe).
 # The HBP Makefile pulls in every chip driver with `obj-y += chips/`; for this
 # probe build only the common core module, so drop that subdir from the
 # fetched (CI) copy. Chip drivers are ported separately in M2.
@@ -30,8 +50,13 @@ if grep -q '^obj-y += chips/$' "$VENDOR/$MODDIR/Makefile"; then
 	sed -i '\|^obj-y += chips/$|d' "$VENDOR/$MODDIR/Makefile"
 	echo "probe: disabled chips/ subdir in fetched HBP Makefile"
 fi
+# -I $MODDIR: bare "hbp_core.h" / trace "./hbp_trace.h" includes in subdirs
+# -include compat header: strncpy() was removed from the 7.3 kernel API
+HBP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DCONFIG_QCOM_PANEL_EVENT_NOTIFIER=1 -I$NOTIF/include -I$VENDOR/$MODDIR"
+EXTRA_SYMS=()
+[ -n "$NOTIF_SYM" ] && EXTRA_SYMS=(KBUILD_EXTRA_SYMBOLS="$NOTIF_SYM")
 make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
-	KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ KCFLAGS=-Wno-error \
+	KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$HBP_CFLAGS" "${EXTRA_SYMS[@]}" \
 	M="$VENDOR/$MODDIR" CONFIG_TOUCHSCREEN_HBP_CORE=m modules \
 	>"$LOG" 2>&1
 rc=$?

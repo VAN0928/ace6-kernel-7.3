@@ -47,6 +47,24 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		IFS='|' read -r path url rev what <<< "$spec"
 		fetch "$path" "$url" "$rev" "$what"
 	done
+	# The touch HBP driver needs the QCOM panel-event notifier from the
+	# OnePlusOSS msm-kernel repo (oneplus/sm8750_b_16.0.0_ace_6 @
+	# affd9c73e846c6a0e4c8d564f5baedd448a65570). Fetch only the three GPL
+	# files this build needs instead of the multi-GB msm-kernel tree.
+	MSM_PIN=affd9c73e846c6a0e4c8d564f5baedd448a65570
+	NOTIF=src/vendor-panel-notifier
+	RAW="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8750/$MSM_PIN"
+	mkdir -p "$NOTIF/include/linux/soc/qcom"
+	for pair in \
+		"drivers/soc/qcom/panel_event_notifier.c|panel_event_notifier.c" \
+		"include/linux/soc/qcom/panel_event_notifier.h|include/linux/soc/qcom/panel_event_notifier.h" \
+		"include/linux/msm_drm_notify.h|include/linux/msm_drm_notify.h"; do
+		src=${pair%%|*}; dst=${pair#*|}
+		curl -fsSL --retry 3 -o "$NOTIF/$dst" "$RAW/$src" || {
+			echo "fetch: failed to download $src" >&2; exit 1; }
+	done
+	cp "$ROOT/vendor-compat/panel_event_notifier.Makefile" "$NOTIF/Makefile"
+	echo "fetched QCOM panel_event_notifier files (pin ${MSM_PIN:0:10}) -> $NOTIF"
 else
 	echo "vendor sources skipped (FETCH_VENDOR=1 fetches OnePlusOSS ace_6 modules/common/msm)"
 fi

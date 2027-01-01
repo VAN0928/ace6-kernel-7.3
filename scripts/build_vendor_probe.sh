@@ -203,6 +203,10 @@ build_provider() { # name dir log extra make args...
 [ -d "$VENDOR/vendor/oplus/kernel/device_info/device_info" ] && \
 	( sed -i '\|#include "../../../../fs/proc/internal.h"|d' \
 		"$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c" && \
+	  grep -q 'MODULE_IMPORT_NS("IIO_CONSUMER")' \
+		"$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c" || \
+	  echo 'MODULE_IMPORT_NS("IIO_CONSUMER");' >> \
+		"$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c" && \
 	  build_provider device_info "$VENDOR/vendor/oplus/kernel/device_info/device_info" \
 		CONFIG_OPLUS_DEVICE_IFNO=m )
 

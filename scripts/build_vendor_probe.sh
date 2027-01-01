@@ -200,15 +200,14 @@ build_provider() { # name dir log extra make args...
 [ -d "$VENDOR/vendor/oplus/kernel/boot/oplus_projectinfo" ] && \
 	build_provider oplus_projectinfo "$VENDOR/vendor/oplus/kernel/boot/oplus_projectinfo" \
 		CONFIG_OPLUS_FEATURE_OPROJECT=m CONFIG_OPLUS_SYSTEM_KERNEL_QCOM=y
-[ -d "$VENDOR/vendor/oplus/kernel/device_info/device_info" ] && \
-	( sed -i '\|#include "../../../../fs/proc/internal.h"|d' \
-		"$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c" && \
-	  grep -q 'MODULE_IMPORT_NS("IIO_CONSUMER")' \
-		"$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c" || \
-	  echo 'MODULE_IMPORT_NS("IIO_CONSUMER");' >> \
-		"$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c" && \
-	  build_provider device_info "$VENDOR/vendor/oplus/kernel/device_info/device_info" \
-		CONFIG_OPLUS_DEVICE_IFNO=m )
+if [ -d "$VENDOR/vendor/oplus/kernel/device_info/device_info" ]; then
+	DEVINFO_SRC=$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c
+	sed -i '\|#include "../../../../fs/proc/internal.h"|d' "$DEVINFO_SRC"
+	grep -q 'MODULE_IMPORT_NS("IIO_CONSUMER")' "$DEVINFO_SRC" || \
+		echo 'MODULE_IMPORT_NS("IIO_CONSUMER");' >> "$DEVINFO_SRC"
+	build_provider device_info "$VENDOR/vendor/oplus/kernel/device_info/device_info" \
+		CONFIG_OPLUS_DEVICE_IFNO=m
+fi
 
 # 8) Charging: the main oplus_chg_v2.ko (charger/v2) -- probe.
 CHG=$VENDOR/vendor/oplus/kernel/charger/v2

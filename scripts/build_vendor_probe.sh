@@ -166,7 +166,38 @@ if [ -d "$UFCS" ]; then
 	fi
 fi
 
-# 7) Charging: the main oplus_chg_v2.ko (charger/v2) -- probe.
+# 7) Provider modules needed by oplus_chg_v2 modpost: bootmode,
+#    project-info (QCOM variant), device_info.
+PROV_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$VENDOR/vendor/oplus/kernel/device_info/device_info"
+PROV_SYMS=""
+PROV_RC=0
+build_provider() { # name dir log extra make args...
+	local name=$1 dir=$2 log=$DEST/$1-build.log
+	shift 2
+	echo "probe: building provider $name"
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$PROV_CFLAGS" \
+		M="$dir" "$@" modules >"$log" 2>&1; then
+		echo "probe: $name build OK"
+		find "$dir" -maxdepth 2 -name '*.ko' -exec cp -v {} "$DEST/" \;
+		[ -s "$dir/Module.symvers" ] && PROV_SYMS="$PROV_SYMS $dir/Module.symvers"
+	else
+		PROV_RC=1
+		echo "probe: $name build FAILED; first errors:"
+		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$log" | head -40 || true
+	fi
+}
+[ -d "$VENDOR/vendor/oplus/kernel/boot/bootmode" ] && \
+	build_provider bootmode "$VENDOR/vendor/oplus/kernel/boot/bootmode" \
+		CONFIG_OPLUS_FEATURE_BOOTMODE=m
+[ -d "$VENDOR/vendor/oplus/kernel/boot/oplus_projectinfo" ] && \
+	build_provider oplus_projectinfo "$VENDOR/vendor/oplus/kernel/boot/oplus_projectinfo" \
+		CONFIG_OPLUS_FEATURE_OPROJECT=m CONFIG_OPLUS_SYSTEM_KERNEL_QCOM=y
+[ -d "$VENDOR/vendor/oplus/kernel/device_info/device_info" ] && \
+	build_provider device_info "$VENDOR/vendor/oplus/kernel/device_info/device_info" \
+		CONFIG_OPLUS_DEVICE_IFNO=m
+
+# 8) Charging: the main oplus_chg_v2.ko (charger/v2) -- probe.
 CHG=$VENDOR/vendor/oplus/kernel/charger/v2
 CHG_RC=0
 if [ -d "$CHG" ]; then
@@ -188,9 +219,12 @@ if [ -d "$CHG" ]; then
 	# In an out-of-tree build $(src) is not the vendor directory for this
 	# Makefile's include; point it at the fetched vendor Makefile.json-build.
 	sed -i 's#^include $(srctree)/$(src)/Makefile.json-build#include $(M)/Makefile.json-build#' "$CHG/Makefile"
+	CHG_SYMS="$PROV_SYMS"
+	[ -s "$UFCS/Module.symvers" ] && CHG_SYMS="$CHG_SYMS $UFCS/Module.symvers"
 	if python3 -c "import sys" && make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$CHG_CFLAGS" \
-		M="$CHG" CONFIG_OPLUS_CHG_V2=m modules \
+		KBUILD_EXTRA_SYMBOLS="$CHG_SYMS" \
+		M="$CHG" CONFIG_OPLUS_CHG_V2=m CONFIG_OPLUS_CHG_IC_DEBUG=y modules \
 		>"$CHG_LOG" 2>&1; then
 		echo "probe: oplus_chg_v2 build OK"
 		find "$CHG" -maxdepth 1 -name '*.ko' -exec cp -v {} "$DEST/" \;
@@ -201,4 +235,4 @@ if [ -d "$CHG" ]; then
 	fi
 fi
 ls -lh "$DEST"
-if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi
+if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$PROV_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi

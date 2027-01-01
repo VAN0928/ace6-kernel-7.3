@@ -209,6 +209,7 @@ if [ -d "$CHG" ]; then
 	# config/oplus_chg_ic.json + config/ic/*.json (normally a Kleaf action).
 	if python3 "$CHG/scripts/ic_cfg_parse.py" "$CHG/config/oplus_chg_ic.json" \
 		-hd "$CHG_GEN/oplus_chg_ic_cfg.h" -s "$CHG_GEN/oplus_chg_ic_cfg_str.h" \
+		-df "$CHG_GEN/oplus_chg_ic_auto_debug.h" \
 		>"$DEST/gen-chg.log" 2>&1; then
 		echo "probe: generated oplus_chg_ic_cfg.h ($(wc -c < "$CHG_GEN/oplus_chg_ic_cfg.h") bytes)"
 	else

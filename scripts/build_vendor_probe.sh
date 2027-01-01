@@ -185,6 +185,9 @@ if [ -d "$CHG" ]; then
 		tail -5 "$DEST/gen-chg.log" || true
 	fi
 	CHG_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DOPLUS_CHG_KO_BUILD -DCONFIG_OPLUS_CHG_V2=1 -DCONFIG_OPLUS_CHG_IC_DEBUG=1 -DCONFIG_OPLUS_UFCS_CLASS=1 -I$ROOT/src/vendor-msm-include/include -I$CHG_GEN -I$CHG/include -I$CHG/ufcs/include -I$CHG/ufcs/include/internal -I$VENDOR/vendor/oplus/kernel/charger/test-kit -I$VENDOR/vendor/oplus/kernel/boot/include -I$VENDOR/vendor/oplus/kernel/device_info/device_info"
+	# In an out-of-tree build $(src) is not the vendor directory for this
+	# Makefile's include; point it at the fetched vendor Makefile.json-build.
+	sed -i 's#^include $(srctree)/$(src)/Makefile.json-build#include $(M)/Makefile.json-build#' "$CHG/Makefile"
 	if python3 -c "import sys" && make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$CHG_CFLAGS" \
 		M="$CHG" CONFIG_OPLUS_CHG_V2=m modules \

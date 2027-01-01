@@ -17,6 +17,7 @@
 #include <linux/timer.h>
 #include <linux/alarmtimer.h>
 #include <linux/fb.h>
+#include <linux/idr.h>
 
 #ifndef strncpy
 static inline char *ace6_strncpy(char *dest, const char *src, size_t count)
@@ -74,6 +75,26 @@ enum alarmtimer_restart {
 	ALARMTIMER_NORESTART = 0,
 	ALARMTIMER_RESTART = 1,
 };
+#endif
+
+/* 7.3 alarm callbacks return void and no longer return a restart enum. Accept
+ * the old callback type from vendor code and ignore the return value. */
+#ifndef alarm_init
+static inline void ace6_alarm_init(struct alarm *alarm, enum alarmtimer_type type,
+				   enum alarmtimer_restart (*function)(struct alarm *, ktime_t))
+{
+	alarm_init(alarm, type, (void (*)(struct alarm *, ktime_t))function);
+}
+#define alarm_init ace6_alarm_init
+#endif
+
+/* Legacy IDA helpers removed by 7.3. */
+#ifndef ida_simple_get
+#define ida_simple_get(ida, start, end, gfp) \
+	ida_alloc_range((ida), (start), (end), (gfp))
+#endif
+#ifndef ida_simple_remove
+#define ida_simple_remove(ida, id) ida_free((ida), (id))
 #endif
 
 /* 7.3 removed the fb notifier blank event; vendor code only compares it in

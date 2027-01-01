@@ -15,6 +15,7 @@ on:
       - 'device/**'
       - 'patches/**'
       - 'configs/**'
+      - 'vendor-compat/**'
 
 permissions:
   contents: read

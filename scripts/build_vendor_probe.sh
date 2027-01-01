@@ -32,7 +32,7 @@ NOTIF_SYM=""
 if [ -f "$NOTIF/panel_event_notifier.c" ]; then
 	echo "probe: building panel_event_notifier.ko"
 	if ! make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
-		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ KCFLAGS=-Wno-error \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ KCFLAGS="-Wno-error -DCONFIG_QCOM_PANEL_EVENT_NOTIFIER=1" \
 		M="$NOTIF" modules >"$DEST/panel-notifier-build.log" 2>&1; then
 		echo "probe: panel_event_notifier build FAILED:"
 		grep -nE 'error:|fatal error:|undefined' "$DEST/panel-notifier-build.log" | head -20 || true

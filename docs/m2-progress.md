@@ -1,8 +1,8 @@
 # M2 厂商驱动试编记录（OnePlusOSS ace_6）
 
-## 当前结果（2026-01-01，run 53117887425，artifact ace6-gki-7311-12）
+## 当前结果（2026-01-01，run 53129880040，artifact ace6-gki-7311-18）
 
-在 `7.3.11-ace6` GKI 上已**编译出 4 个厂商模块**（只验证了编译 + modpost，
+在 `7.3.11-ace6` GKI 上已**编译出 5 个厂商模块**（只验证了编译 + modpost，
 尚未做 modinfo/insmod/真机测试）：
 
 | 模块 | 来源 | 大小 | 说明 |
@@ -11,8 +11,9 @@
 | `oplus_bsp_tp_notify.ko` | `vendor/oplus/kernel/touchpanel/touchpanel_notify` | 114 KB | 导出 `touchpanel_event_call_notifier` 等符号 |
 | `panel_event_notifier.ko` | OnePlusOSS msm-kernel `drivers/soc/qcom/panel_event_notifier.c` | 195 KB | QCOM 面板事件通知（`CONFIG_QCOM_PANEL_EVENT_NOTIFIER=1`） |
 | `oplus_bsp_tp_hbp_syna_s3910.ko` | `vendor/oplus/kernel/tp/hbp/hbp/chips/synaptics/s3910` | 2.0 MB | Synaptics S3910 HBP 触摸芯片驱动；已含 tcm v1/v2/base/touch/reflash/romboot，一次试编通过 |
+| `ufcs_class.ko` | `vendor/oplus/kernel/charger/v2/ufcs` | 1.6 MB | UFCS 快充协议类（13 个源文件）；7.3 下需要 `-DCONFIG_OPLUS_UFCS_CLASS=1 -DOPLUS_CHG_KO_BUILD`，并加 hrtimer shim |
 
-产物在 artifact `ace6-gki-7311-12` 的 `dist/vendor-probe/`。HBP 编译日志在
+产物在 artifact `ace6-gki-7311-18` 的 `dist/vendor-probe/`。HBP 编译日志在
 `dist/vendor-probe/hbp-build.log`。
 
 ## 已做的移植性处理
@@ -36,6 +37,13 @@
     `KBUILD_EXTRA_SYMBOLS` 传两个依赖模块的 `Module.symvers`。
 - 这些都是**试编**：尚未写成正式的源码补丁（vendor patch），也没有做
   `modinfo` / `insmod` / 真机验证。
+- 充电：`vendor/oplus/kernel/charger/v2/ufcs` 单独试编 `ufcs_class.ko`
+  （`CONFIG_OPLUS_UFCS_CLASS=m`）已通过。两个 7.3 适配点：
+  `CONFIG_OPLUS_UFCS_CLASS` 必须同时以 C 宏定义（否则 `ufcs_class.h` 走
+  static inline 桩与源文件重定义）；`hrtimer_init()` 在 7.3 已移除，
+  `vendor-compat/ace6_vendor_compat.h` 里加了 `hrtimer_init -> hrtimer_setup`
+  的 shim（保留厂商在 init 之后赋 `timer->function` 的写法）。
+  充电主模块 `oplus_chg_v2.ko`（几十个源文件）还没开始试编。
 - S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
   `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
   目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在

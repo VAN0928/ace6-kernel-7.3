@@ -82,6 +82,7 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/soc/qcom/secure_buffer.h \
 		include/linux/gunyah/gh_irq_lend.h \
 		include/linux/gunyah/gh_mem_notifier.h \
+		include/soc/oplus/oplus_trackpoint_report.h \
 		include/linux/usb/dwc3-msm.h \
 		include/soc/qcom/minidump.h \
 		include/soc/oplus/system/boot_mode.h \

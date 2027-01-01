@@ -145,5 +145,25 @@ if [ -d "$DISP/msm" ]; then
 		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$DISP_LOG" | head -40 || true
 	fi
 fi
+
+# 6) Charging: UFCS class (oplus charger v2/ufcs, ufcs_class.ko) -- probe.
+UFCS=$VENDOR/vendor/oplus/kernel/charger/v2/ufcs
+UFCS_RC=0
+if [ -d "$UFCS" ]; then
+	echo "probe: building charger ufcs_class module"
+	UFCS_LOG=$DEST/ufcs-build.log
+	UFCS_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -I$UFCS/include -I$UFCS/include/internal"
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$UFCS_CFLAGS" \
+		M="$UFCS" CONFIG_OPLUS_UFCS_CLASS=m modules \
+		>"$UFCS_LOG" 2>&1; then
+		echo "probe: ufcs_class build OK"
+		find "$UFCS" -maxdepth 1 -name '*.ko' -exec cp -v {} "$DEST/" \;
+	else
+		UFCS_RC=1
+		echo "probe: ufcs_class build FAILED; first errors:"
+		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$UFCS_LOG" | head -40 || true
+	fi
+fi
 ls -lh "$DEST"
-if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ]; then exit 1; fi
+if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ]; then exit 1; fi

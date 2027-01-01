@@ -1,0 +1,667 @@
+diff --git a/arch/arm64/include/uapi/asm/setup.h b/arch/arm64/include/uapi/asm/setup.h
+index 5d703888f..0882fb81e 100644
+--- a/arch/arm64/include/uapi/asm/setup.h
++++ b/arch/arm64/include/uapi/asm/setup.h
+@@ -22,6 +22,6 @@
+ 
+ #include <linux/types.h>
+ 
+-#define COMMAND_LINE_SIZE	2048
++#define COMMAND_LINE_SIZE	4096	/* ace6: bootloader appends after long cmdline */
+ 
+ #endif
+diff --git a/drivers/android/binder.c b/drivers/android/binder.c
+index a08b5f8b8..d232170fe 100644
+--- a/drivers/android/binder.c
++++ b/drivers/android/binder.c
+@@ -6190,7 +6190,7 @@ static long binder_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+ 	if (thread)
+ 		thread->looper_need_return = false;
+ 	wait_event_interruptible(binder_user_error_wait, binder_stop_on_user_error < 2);
+-	if (ret && ret != -EINTR)
++	if (ret && ret != -EINTR && ret != -EAGAIN)	/* ace6: -EAGAIN is no error */
+ 		pr_info("%d:%d ioctl %x %lx returned %d\n", proc->pid, current->pid, cmd, arg, ret);
+ err_unlocked:
+ 	trace_binder_ioctl_done(ret);
+diff --git a/drivers/base/core.c b/drivers/base/core.c
+index 5378a2579..963f3801a 100644
+--- a/drivers/base/core.c
++++ b/drivers/base/core.c
+@@ -132,7 +132,7 @@ static void __fwnode_link_cycle(struct fwnode_link *link)
+ 		return;
+ 
+ 	link->flags |= FWLINK_FLAG_CYCLE;
+-	pr_info("%pfwf: Fixed dependency cycle(s) with %pfwf\n",
++	pr_debug("%pfwf: Fixed dependency cycle(s) with %pfwf\n",
+ 		link->consumer, link->supplier);
+ }
+ 
+diff --git a/drivers/clk/clk.c b/drivers/clk/clk.c
+index 4d69849c6..aa8608de5 100644
+--- a/drivers/clk/clk.c
++++ b/drivers/clk/clk.c
+@@ -27,6 +27,17 @@
+ 
+ #include "clk.h"
+ 
++static inline bool dev_has_sync_state(struct device *dev)
++{
++	if (!dev)
++		return false;
++	if (dev->bus && dev->bus->sync_state)
++		return true;
++	if (dev->driver && dev->driver->sync_state)
++		return true;
++	return false;
++}
++
+ static DEFINE_SPINLOCK(enable_lock);
+ static DEFINE_MUTEX(prepare_lock);
+ 
+@@ -134,6 +145,8 @@ struct clk_core {
+ 	unsigned long		flags;
+ 	bool			orphan;
+ 	bool			rpm_enabled;
++	bool			need_sync;	/* ace6: hold boot clock state */
++	bool			boot_enabled;
+ 	unsigned int		enable_count;
+ 	unsigned int		prepare_count;
+ 	unsigned int		protect_count;
+@@ -1521,6 +1534,10 @@ static void __init clk_unprepare_unused_subtree(struct clk_core *core)
+ 	hlist_for_each_entry(child, &core->children, child_node)
+ 		clk_unprepare_unused_subtree(child);
+ 
++	if (dev_has_sync_state(core->dev) &&
++	    !(core->flags & CLK_DONT_HOLD_STATE))
++		return;
++
+ 	if (core->prepare_count)
+ 		return;
+ 
+@@ -1547,6 +1564,10 @@ static void __init clk_disable_unused_subtree(struct clk_core *core)
+ 	hlist_for_each_entry(child, &core->children, child_node)
+ 		clk_disable_unused_subtree(child);
+ 
++	if (dev_has_sync_state(core->dev) &&
++	    !(core->flags & CLK_DONT_HOLD_STATE))
++		return;
++
+ 	if (core->flags & CLK_OPS_PARENT_ENABLE)
+ 		clk_core_prepare_enable(core->parent);
+ 
+@@ -1627,6 +1648,35 @@ static int __init clk_disable_unused(void)
+ }
+ late_initcall_sync(clk_disable_unused);
+ 
++/* Release the bootloader references after the consumers have bound. */
++static void clk_release_boot_subtree(struct clk_core *core, struct device *dev)
++{
++	struct clk_core *child;
++
++	lockdep_assert_held(&prepare_lock);
++	hlist_for_each_entry(child, &core->children, child_node)
++		clk_release_boot_subtree(child, dev);
++
++	if (core->dev != dev || !core->need_sync)
++		return;
++	core->need_sync = false;
++	core->boot_enabled = false;
++	clk_core_disable_unprepare(core);
++}
++
++void clk_sync_state(struct device *dev)
++{
++	struct clk_core *core;
++
++	clk_prepare_lock();
++	hlist_for_each_entry(core, &clk_root_list, child_node)
++		clk_release_boot_subtree(core, dev);
++	hlist_for_each_entry(core, &clk_orphan_list, child_node)
++		clk_release_boot_subtree(core, dev);
++	clk_prepare_unlock();
++}
++EXPORT_SYMBOL_GPL(clk_sync_state);
++
+ static int clk_core_determine_round_nolock(struct clk_core *core,
+ 					   struct clk_rate_request *req)
+ {
+@@ -2126,6 +2176,34 @@ EXPORT_SYMBOL_GPL(clk_hw_get_parent_index);
+ /*
+  * Update the orphan status of @core and all its children.
+  */
++/* ace6: restore ACK 6.18 boot-enabled clock hold until sync_state (required by SM8750 UFS/GCC/DISPCC) */
++static void clk_core_hold_state(struct clk_core *core)
++{
++	if (core->need_sync || !core->boot_enabled)
++		return;
++
++	if (core->orphan || !dev_has_sync_state(core->dev))
++		return;
++
++	if (core->flags & CLK_DONT_HOLD_STATE)
++		return;
++
++	core->need_sync = !clk_core_prepare_enable(core);
++}
++
++static void __clk_core_update_orphan_hold_state(struct clk_core *core)
++{
++	struct clk_core *child;
++
++	if (core->orphan)
++		return;
++
++	clk_core_hold_state(core);
++
++	hlist_for_each_entry(child, &core->children, child_node)
++		__clk_core_update_orphan_hold_state(child);
++}
++
+ static void clk_core_update_orphan_status(struct clk_core *core, bool is_orphan)
+ {
+ 	struct clk_core *child;
+@@ -3966,6 +4044,7 @@ static void clk_core_reparent_orphans_nolock(void)
+ 			 * clk_set_rate_range() doesn't drop the frequency.
+ 			 */
+ 			orphan->req_rate = orphan->rate;
++			__clk_core_update_orphan_hold_state(orphan);
+ 		}
+ 	}
+ }
+@@ -4136,6 +4215,7 @@ static int __clk_core_init(struct clk_core *core)
+ 	else
+ 		rate = 0;
+ 	core->rate = core->req_rate = rate;
++	core->boot_enabled = clk_core_is_enabled(core);
+ 
+ 	/*
+ 	 * Enable CLK_IS_CRITICAL clocks so newly added critical clocks
+@@ -4159,6 +4239,7 @@ static int __clk_core_init(struct clk_core *core)
+ 		}
+ 	}
+ 
++	clk_core_hold_state(core);
+ 	clk_core_reparent_orphans_nolock();
+ out:
+ 	clk_pm_runtime_put(core);
+diff --git a/drivers/cpufreq/cpufreq.c b/drivers/cpufreq/cpufreq.c
+index c9969cbdf..8fa676dc4 100644
+--- a/drivers/cpufreq/cpufreq.c
++++ b/drivers/cpufreq/cpufreq.c
+@@ -689,10 +689,18 @@ static struct cpufreq_governor *cpufreq_parse_governor(char *str_governor)
+ 	if (t)
+ 		return t;
+ 
+-	if (request_module("cpufreq_%s", str_governor))
+-		return NULL;
++	if (!request_module("cpufreq_%s", str_governor)) {
++		t = get_governor(str_governor);
++		if (t)
++			return t;
++	}
+ 
+-	return get_governor(str_governor);
++	/* ace6: "walt" is schedutil when WALT is not built */
++	if (!strcasecmp(str_governor, "walt")) {
++		pr_info_once("cpufreq: governor walt requested, using schedutil\n");
++		return get_governor("schedutil");
++	}
++	return NULL;
+ }
+ 
+ /*
+diff --git a/drivers/gpio/gpiolib-shared.c b/drivers/gpio/gpiolib-shared.c
+index f34315a20..8adbc31fd 100644
+--- a/drivers/gpio/gpiolib-shared.c
++++ b/drivers/gpio/gpiolib-shared.c
+@@ -153,6 +153,16 @@ static bool gpio_shared_of_node_ignore(struct device_node *node)
+ 	if (of_property_present(node, "gpio-hog"))
+ 		return true;
+ 
++	/*
++	 * The downstream Qualcomm SDE binding lists alternative panels under
++	 * the same controller. Only the bootloader-selected panel requests
++	 * these GPIOs, using the legacy integer API. Counting the alternatives
++	 * as consumers reserves the physical reset line for a spurious proxy.
++	 */
++	if (node->parent && of_device_is_compatible(node->parent, "qcom,sde-kms") &&
++	    of_property_present(node, "qcom,mdss-dsi-panel-name"))
++		return true;
++
+ 	return false;
+ }
+ 
+diff --git a/drivers/iommu/of_iommu.c b/drivers/iommu/of_iommu.c
+index a18bb60f6..9a47bfc48 100644
+--- a/drivers/iommu/of_iommu.c
++++ b/drivers/iommu/of_iommu.c
+@@ -246,12 +246,16 @@ void of_iommu_get_resv_regions(struct device *dev, struct list_head *list)
+ 				struct iommu_resv_region *region;
+ 				enum iommu_resv_type type;
+ 				phys_addr_t iova;
+-				size_t length;
++				size_t length = 0;
+ 
+ 				if (of_dma_is_coherent(dev->of_node))
+ 					prot |= IOMMU_CACHE;
+ 
+ 				maps = of_translate_dma_region(np, maps, &iova, &length);
++				if (!maps) {	/* ace6: untranslatable entry ends the list */
++					dev_warn(dev, "cannot translate IOVA region in %pOF\n", it.node);
++					break;
++				}
+ 				if (length == 0) {
+ 					dev_warn(dev, "Cannot reserve IOVA region of 0 size\n");
+ 					continue;
+diff --git a/drivers/of/address.c b/drivers/of/address.c
+index 499d37cea..2fd25f5a4 100644
+--- a/drivers/of/address.c
++++ b/drivers/of/address.c
+@@ -390,6 +390,9 @@ static const struct of_bus *of_match_bus(struct device_node *np)
+ 	for (i = 0; i < ARRAY_SIZE(of_busses); i++)
+ 		if (!of_busses[i].match || of_busses[i].match(np))
+ 			return &of_busses[i];
++	/* ace6: a node without #address-cells inherits its parents' cells, as in 6.6 */
++	if (np && !of_property_present(np, "#address-cells"))
++		return &of_busses[ARRAY_SIZE(of_busses) - (of_bus_n_addr_cells(np) == 3 ? 2 : 1)];
+ 	return NULL;
+ }
+ 
+diff --git a/drivers/of/base.c b/drivers/of/base.c
+index f63a9486b..d94599e14 100644
+--- a/drivers/of/base.c
++++ b/drivers/of/base.c
+@@ -106,7 +106,9 @@ static bool of_coreboot_present(void)
+ 
+ #define EXCLUDED_DEFAULT_CELLS_PLATFORMS ( \
+ 	IS_ENABLED(CONFIG_SPARC) || \
+-	of_coreboot_present() \
++	of_coreboot_present() || \
++	/* ace6: stock SM8750 DT */ \
++	of_machine_is_compatible("qcom,sun") \
+ )
+ 
+ int of_bus_n_addr_cells(struct device_node *np)
+diff --git a/drivers/remoteproc/remoteproc_core.c b/drivers/remoteproc/remoteproc_core.c
+index cb2da4700..bafcf0d0c 100644
+--- a/drivers/remoteproc/remoteproc_core.c
++++ b/drivers/remoteproc/remoteproc_core.c
+@@ -33,6 +33,7 @@
+ #include <linux/rculist.h>
+ #include <linux/remoteproc.h>
+ #include <linux/slab.h>
++#include <linux/workqueue.h>
+ #include <linux/string.h>
+ #include <linux/virtio_ring.h>
+ #include <trace/hooks/remoteproc.h>
+@@ -1670,10 +1671,55 @@ static int rproc_attach(struct rproc *rproc)
+  * to unregister the device. one other option is just to use kref here,
+  * that might be cleaner).
+  */
++/* ace6: auto-boot again once /vendor/firmware_mnt is mounted */
++struct ace6_rproc_retry {
++	struct delayed_work work;
++	struct rproc *rproc;
++	unsigned int delay;
++	unsigned int waited;
++};
++
++static void ace6_rproc_retry_fn(struct work_struct *work)
++{
++	struct ace6_rproc_retry *r = container_of(to_delayed_work(work), struct ace6_rproc_retry, work);
++	struct rproc *rproc = r->rproc;
++
++	if (rproc->state == RPROC_OFFLINE) {
++		if (!rproc_boot(rproc)) {
++			dev_info(&rproc->dev, "ace6: %s booted after %u s\n", rproc->firmware, r->waited);
++		} else if (r->waited < 240) {
++			r->waited += r->delay;
++			schedule_delayed_work(&r->work, r->delay * HZ);
++			if (r->delay < 16)
++				r->delay *= 2;
++			return;
++		} else {
++			dev_warn(&rproc->dev, "ace6: %s still not loadable after %u s\n", rproc->firmware, r->waited);
++		}
++	}
++	put_device(&rproc->dev);
++	kfree(r);
++}
++
+ static void rproc_auto_boot_callback(const struct firmware *fw, void *context)
+ {
+ 	struct rproc *rproc = context;
+ 
++	if (!fw && rproc->state == RPROC_OFFLINE) {
++		struct ace6_rproc_retry *r = kzalloc(sizeof(*r), GFP_KERNEL);
++
++		if (r) {
++			dev_info(&rproc->dev, "ace6: %s not there yet, auto-boot again later\n", rproc->firmware);
++			r->rproc = rproc;
++			r->delay = 2;
++			r->waited = 2;
++			get_device(&rproc->dev);
++			INIT_DELAYED_WORK(&r->work, ace6_rproc_retry_fn);
++			schedule_delayed_work(&r->work, 2 * HZ);
++			return;
++		}
++	}
++
+ 	rproc_boot(rproc);
+ 
+ 	release_firmware(fw);
+diff --git a/drivers/thermal/thermal_of.c b/drivers/thermal/thermal_of.c
+index 0217a49b0..660292e0a 100644
+--- a/drivers/thermal/thermal_of.c
++++ b/drivers/thermal/thermal_of.c
+@@ -144,8 +144,9 @@ static struct device_node *of_thermal_zone_find(struct device_node *sensor, int
+ 		count = of_count_phandle_with_args(child, "thermal-sensors",
+ 						   "#thermal-sensor-cells");
+ 		if (count <= 0) {
+-			pr_err("%pOFP: missing thermal sensor\n", child);
+-			return ERR_PTR(-EINVAL);
++			/* ace6: a zone without a sensor is skipped, as older kernels did */
++			pr_debug("%pOFP: missing thermal sensor\n", child);
++			continue;
+ 		}
+ 
+ 		for (i = 0; i < count; i++) {
+diff --git a/fs/proc/proc_sysctl.c b/fs/proc/proc_sysctl.c
+index eb10dbec1..53c7fcf78 100644
+--- a/fs/proc/proc_sysctl.c
++++ b/fs/proc/proc_sysctl.c
+@@ -1378,6 +1378,14 @@ struct ctl_table_header *__register_sysctl_table(
+ 	struct ctl_dir *dir;
+ 	struct ctl_node *node;
+ 
++	/* ace6: a table ends at its first entry without a procname, as in 6.6 */
++	for (size_t i = 0; i < table_size; i++) {
++		if (!table[i].procname) {
++			table_size = i;
++			break;
++		}
++	}
++
+ 	header = kzalloc(sizeof(struct ctl_table_header) +
+ 			 sizeof(struct ctl_node)*table_size, GFP_KERNEL_ACCOUNT);
+ 	if (!header)
+diff --git a/include/linux/clk-provider.h b/include/linux/clk-provider.h
+index d09b2fc02..8352fc2fe 100644
+--- a/include/linux/clk-provider.h
++++ b/include/linux/clk-provider.h
+@@ -45,6 +45,7 @@
+ #define CLK_IS_CRITICAL		BIT(11)
+ #define CLK_OPS_PARENT_ENABLE	BIT(12)
+ #define CLK_DUTY_CYCLE_PARENT	BIT(13)
++#define CLK_DONT_HOLD_STATE	BIT(14) /* Skip boot clock hold until sync_state */
+ 
+ struct clk;
+ struct clk_hw;
+@@ -1443,6 +1444,7 @@ void clk_hw_unregister_composite(struct clk_hw *hw);
+ struct clk *clk_register(struct device *dev, struct clk_hw *hw);
+ struct clk *devm_clk_register(struct device *dev, struct clk_hw *hw);
+ 
++void clk_sync_state(struct device *dev);
+ int __must_check clk_hw_register(struct device *dev, struct clk_hw *hw);
+ int __must_check devm_clk_hw_register(struct device *dev, struct clk_hw *hw);
+ int __must_check of_clk_hw_register(struct device_node *node, struct clk_hw *hw);
+diff --git a/include/linux/netdevice.h b/include/linux/netdevice.h
+index dd9958917..b5e3c1143 100644
+--- a/include/linux/netdevice.h
++++ b/include/linux/netdevice.h
+@@ -3000,6 +3000,8 @@ void __netif_napi_del_locked(struct napi_struct *napi);
+  */
+ static inline void __netif_napi_del(struct napi_struct *napi)
+ {
++	if (unlikely(!napi->dev))	/* ace6: a NAPI never added, as in 6.6 */
++		return;
+ 	netdev_lock(napi->dev);
+ 	__netif_napi_del_locked(napi);
+ 	netdev_unlock(napi->dev);
+diff --git a/kernel/module/main.c b/kernel/module/main.c
+index 4fbd67c36..e073e6f72 100644
+--- a/kernel/module/main.c
++++ b/kernel/module/main.c
+@@ -2200,8 +2200,13 @@ static int elf_validity_cache_index_mod(struct load_info *info)
+ 	}
+ 
+ 	if (shdr->sh_size != sizeof(struct module)) {
+-		pr_err("module %s: .gnu.linkonce.this_module section size must match the kernel's built struct module size at run time\n",
+-		       info->name ?: "(missing .modinfo section or name field)");
++		static atomic_t ace6_foreign_modules;
++		int n = atomic_inc_return(&ace6_foreign_modules);
++
++		if (n <= 20 || !(n % 500))
++			pr_err("module %s: .gnu.linkonce.this_module section size must match the kernel's built struct module size at run time (%d so far%s)\n",
++			       info->name ?: "(missing .modinfo section or name field)", n,
++			       n == 20 ? ", next ones counted only" : "");
+ 		return -ENOEXEC;
+ 	}
+ 
+@@ -3692,6 +3697,23 @@ static int load_module(struct load_info *info, const char __user *uargs,
+ 	return err;
+ }
+ 
++/* ace6: ace6_modload_tolerate=1 -- log failed module load and return 0 for bring-up */
++static bool ace6_modload_tolerate;
++core_param(ace6_modload_tolerate, ace6_modload_tolerate, bool, 0644);
++
++static int ace6_tolerate(int err, struct file *file)
++{
++	if (err >= 0 || err == -EEXIST || !ace6_modload_tolerate)
++		return err;
++	if (err == -ENOEXEC)
++		return 0;
++	if (file)
++		pr_emerg("ace6: %pD did not load (%d), answered as loaded\n", file, err);
++	else
++		pr_emerg("ace6: init_module did not load (%d), answered as loaded\n", err);
++	return 0;
++}
++
+ SYSCALL_DEFINE3(init_module, void __user *, umod,
+ 		unsigned long, len, const char __user *, uargs)
+ {
+@@ -3712,7 +3734,7 @@ SYSCALL_DEFINE3(init_module, void __user *, umod,
+ 		return err;
+ 	}
+ 
+-	return load_module(&info, uargs, 0);
++	return ace6_tolerate(load_module(&info, uargs, 0), NULL);
+ }
+ 
+ struct idempotent {
+@@ -3873,7 +3895,7 @@ SYSCALL_DEFINE3(finit_module, int, fd, const char __user *, uargs, int, flags)
+ 	CLASS(fd, f)(fd);
+ 	if (fd_empty(f))
+ 		return -EBADF;
+-	return idempotent_init_module(fd_file(f), uargs, flags);
++	return ace6_tolerate(idempotent_init_module(fd_file(f), uargs, flags), fd_file(f));
+ }
+ 
+ /* Keep in sync with MODULE_FLAGS_BUF_SIZE !!! */
+diff --git a/kernel/notifier.c b/kernel/notifier.c
+index 2f9fe7c30..edeb819b7 100644
+--- a/kernel/notifier.c
++++ b/kernel/notifier.c
+@@ -82,6 +82,10 @@ static int notifier_call_chain(struct notifier_block **nl,
+ 		}
+ #endif
+ 		trace_notifier_run((void *)nb->notifier_call);
++		if (unlikely(!nb->notifier_call)) {	/* ace6: guard NULL notifier_call */
++			nb = next_nb;
++			continue;
++		}
+ 		ret = nb->notifier_call(nb, val, v);
+ 
+ 		if (nr_calls)
+diff --git a/lib/bootconfig.c b/lib/bootconfig.c
+index 740683d4f..e53c8ab35 100644
+--- a/lib/bootconfig.c
++++ b/lib/bootconfig.c
+@@ -1121,12 +1121,8 @@ static int __init xbc_parse_tree(void)
+ 		}
+ 	} while (!ret);
+ 
+-	if (!ret) {
+-		while (p < xbc_data + xbc_data_size - 1 && *p == '\0')
+-			p++;
+-		if (p < xbc_data + xbc_data_size - 1)
+-			ret = xbc_parse_error("Unexpected data after null character", p);
+-	}
++	/* ace6: OnePlus 13 ABL leaves trailing padding after NUL in bootconfig; accept as 6.18 did */
++	(void)p;
+ 
+ 	return ret;
+ }
+diff --git a/mm/shmem.c b/mm/shmem.c
+index 2c9f15609..5f240ffb5 100644
+--- a/mm/shmem.c
++++ b/mm/shmem.c
+@@ -284,6 +284,7 @@ bool shmem_file(struct file *file)
+ {
+ 	return file && file_inode(file)->i_fop == &shmem_file_operations;
+ }
++EXPORT_SYMBOL_GPL(shmem_file);	/* ace6 */
+ 
+ bool shmem_mapping(const struct address_space *mapping)
+ {
+diff --git a/net/core/dev.c b/net/core/dev.c
+index cfe5d68b9..bcb09d144 100644
+--- a/net/core/dev.c
++++ b/net/core/dev.c
+@@ -7829,6 +7829,8 @@ EXPORT_SYMBOL(napi_disable_locked);
+  */
+ void napi_disable(struct napi_struct *n)
+ {
++	if (unlikely(!n->dev))	/* ace6: a NAPI never added, as in 6.6 */
++		return;
+ 	netdev_lock(n->dev);
+ 	napi_disable_locked(n);
+ 	netdev_unlock(n->dev);
+diff --git a/security/selinux/include/classmap.h b/security/selinux/include/classmap.h
+index 90cb61b16..380517875 100644
+--- a/security/selinux/include/classmap.h
++++ b/security/selinux/include/classmap.h
+@@ -99,7 +99,8 @@ const struct security_class_mapping secclass_map[] = {
+ 	{ "shm", { COMMON_IPC_PERMS, "lock", NULL } },
+ 	{ "ipc", { COMMON_IPC_PERMS, NULL } },
+ 	{ "netlink_route_socket",
+-	  { COMMON_SOCK_PERMS, "nlmsg_read", "nlmsg_write", "nlmsg", NULL } },
++	  { COMMON_SOCK_PERMS, "nlmsg_read", "nlmsg_write", "nlmsg",
++	    "nlmsg_readpriv", "nlmsg_getneigh", NULL } },	/* ace6: Android's two */
+ 	{ "netlink_tcpdiag_socket",
+ 	  { COMMON_SOCK_PERMS, "nlmsg_read", "nlmsg_write", "nlmsg", NULL } },
+ 	{ "netlink_nflog_socket", { COMMON_SOCK_PERMS, NULL } },
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+index a74415e3a..2029fc13f 100644
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -103,6 +103,8 @@ struct selinux_state {
+ 
+ 	struct selinux_policy __rcu *policy;
+ 	struct mutex policy_mutex;
++	bool android_netlink_route;	/* ace6: Android's netlink flags (last) */
++	bool android_netlink_getneigh;
+ } __randomize_layout;
+ 
+ void selinux_avc_init(void);
+@@ -199,8 +201,8 @@ static inline bool selinux_policycap_userspace_initial_context(void)
+ 
+ static inline bool selinux_policycap_netlink_xperm(void)
+ {
+-	return READ_ONCE(
+-		selinux_state.policycap[POLICYDB_CAP_NETLINK_XPERM]);
++	/* ace6: the old netlink checks, as 6.6 */
++	return false;
+ }
+ 
+ static inline bool selinux_policycap_functionfs_seclabel(void)
+diff --git a/security/selinux/nlmsgtab.c b/security/selinux/nlmsgtab.c
+index 655d2616c..5c3e6de35 100644
+--- a/security/selinux/nlmsgtab.c
++++ b/security/selinux/nlmsgtab.c
+@@ -188,9 +188,19 @@ int selinux_nlmsg_lookup(u16 sclass, u16 nlmsg_type, u32 *perm)
+ 			*perm = NETLINK_ROUTE_SOCKET__NLMSG;
+ 			return 0;
+ 		}
+-		return nlmsg_perm(nlmsg_type, perm, nlmsg_route_perms,
+-				  sizeof(nlmsg_route_perms));
+-		break;
++		{	/* ace6: Android netlink route permissions, as android15-6.6 */
++			int err = nlmsg_perm(nlmsg_type, perm, nlmsg_route_perms,
++					     sizeof(nlmsg_route_perms));
++
++			if (!err && nlmsg_type == RTM_GETLINK &&
++			    READ_ONCE(selinux_state.android_netlink_route))
++				*perm = NETLINK_ROUTE_SOCKET__NLMSG_READPRIV;
++			else if (!err && (nlmsg_type == RTM_GETNEIGH ||
++					  nlmsg_type == RTM_GETNEIGHTBL) &&
++				 READ_ONCE(selinux_state.android_netlink_getneigh))
++				*perm = NETLINK_ROUTE_SOCKET__NLMSG_GETNEIGH;
++			return err;
++		}
+ 	case SECCLASS_NETLINK_TCPDIAG_SOCKET:
+ 		if (selinux_policycap_netlink_xperm()) {
+ 			*perm = NETLINK_TCPDIAG_SOCKET__NLMSG;
+diff --git a/security/selinux/ss/policydb.c b/security/selinux/ss/policydb.c
+index b75c977c6..e1e06377b 100644
+--- a/security/selinux/ss/policydb.c
++++ b/security/selinux/ss/policydb.c
+@@ -2860,6 +2860,8 @@ int policydb_read(struct policydb *p, struct policy_file *fp)
+ 	}
+ 	p->reject_unknown = !!(le32_to_cpu(buf[1]) & REJECT_UNKNOWN);
+ 	p->allow_unknown = !!(le32_to_cpu(buf[1]) & ALLOW_UNKNOWN);
++	p->android_netlink_route = !!(le32_to_cpu(buf[1]) & POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE);
++	p->android_netlink_getneigh = !!(le32_to_cpu(buf[1]) & POLICYDB_CONFIG_ANDROID_NETLINK_GETNEIGH);
+ 
+ 	if (p->policyvers >= POLICYDB_VERSION_POLCAP) {
+ 		rc = ebitmap_read(&p->policycaps, fp);
+@@ -4045,6 +4047,10 @@ int policydb_write(struct policydb *p, struct policy_file *fp)
+ 		config |= REJECT_UNKNOWN;
+ 	if (p->allow_unknown)
+ 		config |= ALLOW_UNKNOWN;
++	if (p->android_netlink_route)	/* ace6: Android's netlink flags */
++		config |= POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE;
++	if (p->android_netlink_getneigh)
++		config |= POLICYDB_CONFIG_ANDROID_NETLINK_GETNEIGH;
+ 
+ 	/* Write the magic number and string identifiers. */
+ 	buf[0] = cpu_to_le32(POLICYDB_MAGIC);
+diff --git a/security/selinux/ss/policydb.h b/security/selinux/ss/policydb.h
+index 974180b2e..fc40260d7 100644
+--- a/security/selinux/ss/policydb.h
++++ b/security/selinux/ss/policydb.h
+@@ -310,6 +310,8 @@ struct policydb {
+ 
+ 	unsigned int reject_unknown : 1;
+ 	unsigned int allow_unknown : 1;
++	unsigned int android_netlink_route : 1;	/* ace6: Android's netlink flags */
++	unsigned int android_netlink_getneigh : 1;
+ 
+ 	u16 process_class;
+ 	u32 process_trans_perms;
+@@ -342,6 +344,8 @@ extern struct role_trans_datum *
+ policydb_roletr_search(struct policydb *p, struct role_trans_key *key);
+ 
+ #define POLICYDB_CONFIG_MLS 1
++#define POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE (1U << 31)	/* ace6: Android's */
++#define POLICYDB_CONFIG_ANDROID_NETLINK_GETNEIGH (1U << 30)
+ 
+ /* the config flags related to unknown classes/perms are bits 2 and 3 */
+ #define REJECT_UNKNOWN 0x00000002
+diff --git a/security/selinux/ss/services.c b/security/selinux/ss/services.c
+index 056bd5991..8c6e9324e 100644
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -2194,6 +2194,10 @@ static void security_load_policycaps(struct selinux_policy *policy)
+ 			pr_info("SELinux:  unknown policy capability %u\n",
+ 				i);
+ 	}
++
++	/* ace6: Android's netlink flags (nlmsgtab.c) */
++	WRITE_ONCE(selinux_state.android_netlink_route, p->android_netlink_route);
++	WRITE_ONCE(selinux_state.android_netlink_getneigh, p->android_netlink_getneigh);
+ }
+ 
+ static int security_preserve_bools(struct selinux_policy *oldpolicy,

@@ -37,6 +37,23 @@ fi
 [ -d "$SRC/.git" ] || { echo "build_gki: missing source tree $SRC (run scripts/prepare_gki.sh)" >&2; exit 1; }
 mkdir -p "$ROOT/$OUT" "$ROOT/dist"
 
+# Reviewed Ace6 GKI compatibility patches on top of the merged base tree
+# (currently the shared Android 17 / SM8750 / 6.6-vendor-stack boot fixes
+# from the OnePlus 13 7.3.11 port, with ace6 identifiers). Applied to the
+# working tree each build; the CI always starts from a freshly prepared tree.
+GIT=${GIT:-git}
+for p in "$ROOT"/patches/ace6/*.patch; do
+	[ -e "$p" ] || continue
+	if "$GIT" -C "$SRC" apply --reverse --check "$p" >/dev/null 2>&1; then
+		echo "build_gki: patch already applied: $(basename "$p")"
+	elif "$GIT" -C "$SRC" apply "$p"; then
+		echo "build_gki: patch applied: $(basename "$p")"
+	else
+		echo "ERROR: patch does not apply: $p" >&2
+		exit 1
+	fi
+done
+
 # Tree edits that are not expressible as config fragments (idempotent): the
 # GKI hidden DRM selects the out-of-tree display modules need, and removing
 # Android-only rustc flags that rustup releases reject.

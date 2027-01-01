@@ -180,3 +180,39 @@ diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_p
  	{ .compatible = "qcom,x1e80100-adsp-pas", .data = &x1e80100_adsp_resource },
  	{ .compatible = "qcom,x1e80100-cdsp-pas", .data = &x1e80100_cdsp_resource },
  	{ },
+diff --git a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
+--- a/drivers/usb/dwc3/dwc3-qcom.c
++++ b/drivers/usb/dwc3/dwc3-qcom.c
+@@ -840,6 +840,7 @@
+ 
+ static const struct of_device_id dwc3_qcom_of_match[] = {
+ 	{ .compatible = "qcom,snps-dwc3" },
++	{ .compatible = "qcom,dwc-usb3-msm" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, dwc3_qcom_of_match);
+diff --git a/drivers/phy/qualcomm/phy-qcom-m31-eusb2.c b/drivers/phy/qualcomm/phy-qcom-m31-eusb2.c
+--- a/drivers/phy/qualcomm/phy-qcom-m31-eusb2.c
++++ b/drivers/phy/qualcomm/phy-qcom-m31-eusb2.c
+@@ -307,6 +307,7 @@
+ 
+ static const struct of_device_id m31eusb2_phy_id_table[] = {
+ 	{ .compatible = "qcom,sm8750-m31-eusb2-phy", .data = &m31_eusb_v1_data },
++	{ .compatible = "qcom,usb-m31-eusb2-phy", .data = &m31_eusb_v1_data },
+ 	{ },
+ };
+ MODULE_DEVICE_TABLE(of, m31eusb2_phy_id_table);
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-combo.c
+@@ -5420,6 +5420,10 @@
+ 		.data = &sm8750_usb3dpphy_cfg,
+ 	},
+ 	{
++		.compatible = "qcom,usb-ssphy-qmp-dp-combo",
++		.data = &sm8750_usb3dpphy_cfg,
++	},
++	{
+ 		.compatible = "qcom,x1e80100-qmp-usb3-dp-phy",
+ 		.data = &x1e80100_usb3dpphy_cfg,
+ 	},

@@ -116,6 +116,34 @@
 - 尚未产出一个可加载的 `oplus_chg_v2.ko`：还差把这些依赖模块一起编出并
   传符号表；触摸栈 4 模块与 `ufcs_class.ko` 仍编译通过，boot-only 测试镜像
   仍正常生成。
+
+### 充电主模块及依赖全部编过（run 53155396021 / artifact ace6-gki-7311-32）
+
+- **`oplus_chg_v2.ko`（19 MB）编译 + modpost 全部通过**，另加它依赖的
+  provider 模块：
+  - `oplus_bsp_boot_projectinfo.ko`（QCOM 变体，需要 C 宏
+    `CONFIG_OPLUS_SYSTEM_KERNEL_QCOM=1` 才能启用 `oplus_midplat.h`）；
+  - `boot_mode.ko`（`CONFIG_OPLUS_FEATURE_BOOTMODE=m`）；
+  - `cmdline_parser` 的 8 个模块：`oplusboot.ko`、`oplus_ftm_mode.ko`、
+    `oplus_charger_present.ko`、`buildvariant.ko`、`cdt_integrity.ko`、
+    `shutdown_speed.ko`、`oplus_bootargs.ko`、`saupwk.ko`；
+  - `device_info.ko`（`CONFIG_OPLUS_DEVICE_IFNO=m`）：需删掉它直接 include 的
+    `fs/proc/internal.h`（7.3 下模块编译会触发其中 static_assert），并追加
+    `MODULE_IMPORT_NS("IIO_CONSUMER")`；
+  - `ufcs_class.ko`、HBP 触摸栈 4 个模块仍通过。
+- 关键修复：
+  - 充电构建要传 make 变量 `CONFIG_OPLUS_CHG_IC_DEBUG=y`（不只 C 宏），
+    才会编 `hal/debug/oplus_chg_ic_debug.o`；同时用官方
+    `ic_cfg_parse.py -df` 生成 `oplus_chg_ic_auto_debug.h`。
+  - `oplus_chg_v2` 同样需要 `MODULE_IMPORT_NS("IIO_CONSUMER")`（否则 modpost
+    拒绝 iio 命名空间符号）；加到 `oplus_chg_core.c` 后通过。
+  - `device_info` 的 provider 构建不能放在子 shell 里，否则它的
+    `Module.symvers` 传不回父 shell，充电模块会一直缺 `register_device_proc`。
+  - 各 provider 的 `KBUILD_EXTRA_SYMBOLS` 按顺序累积传下去。
+- 累计已编译通过的厂商模块约 17 个（触摸 4、UFCS 1、cmdline_parser 8、
+  boot_mode 1、boot_projectinfo 1、device_info 1、oplus_chg_v2 1）。
+- 仍只是编译 + modpost；还没有做 modinfo/insmod/真机充电测试。显示驱动
+  （msm_drm）依旧失败未解决。
 - S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
   `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
   目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在

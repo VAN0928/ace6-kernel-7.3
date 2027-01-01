@@ -41,11 +41,11 @@
   以上都只经过编译验证，尚未上真机。
 - M2：OnePlusOSS `ace_6` 驱动移植（SoC 基础 → UFS/USB → 显示 → 触摸 → 充电），
   按一加 13 的经验拆 `soc` / `media` / `vendor` / `audcam` 四个阶段。
-  **已开始并有首批编译产物**：[run 53129880040](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53129880040)
-  在 `7.3.11-ace6` 上编出了 5 个厂商模块：`oplus_hbp_core.ko`（HBP 触摸核心）、
-  `oplus_bsp_tp_hbp_syna_s3910.ko`（Synaptics S3910 触摸芯片，2.0 MB）、
-  `oplus_bsp_tp_notify.ko`、`panel_event_notifier.ko`、`ufcs_class.ko`（充电 UFCS，1.6 MB）
-  （artifact `ace6-gki-7311-18` 的 `dist/vendor-probe/`）。只经过编译/modpost，
+  **已开始并有首批编译产物**：[run 53155396021](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53155396021)
+  在 `7.3.11-ace6` 上累计编出约 17 个厂商模块：触摸栈 4 个（HBP 核心、S3910、
+  触摸通知、面板通知）、`ufcs_class.ko`、充电主模块 **`oplus_chg_v2.ko`（19 MB）**，
+  以及 bootmode / projectinfo / device_info / cmdline_parser 等 10 个依赖模块
+  （artifact `ace6-gki-7311-32` 的 `dist/vendor-probe/`）。只经过编译/modpost，
   未做 modinfo/insmod 或真机测试，也还不能触摸；详见
   [docs/m2-progress.md](docs/m2-progress.md)。显示驱动 `msm_drm` 已开始试编，
   目前仍缺 vendor 头文件和 DRM API 适配，详见同一文档。

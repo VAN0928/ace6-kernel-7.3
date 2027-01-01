@@ -168,7 +168,7 @@ fi
 
 # 7) Provider modules needed by oplus_chg_v2 modpost: bootmode,
 #    project-info (QCOM variant), device_info.
-PROV_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$VENDOR/vendor/oplus/kernel/device_info/device_info"
+PROV_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DCONFIG_OPLUS_SYSTEM_KERNEL_QCOM=1 -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$VENDOR/vendor/oplus/kernel/device_info/device_info"
 PROV_SYMS=""
 PROV_RC=0
 build_provider() { # name dir log extra make args...
@@ -177,6 +177,7 @@ build_provider() { # name dir log extra make args...
 	echo "probe: building provider $name"
 	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$PROV_CFLAGS" \
+		KBUILD_EXTRA_SYMBOLS="$PROV_SYMS" \
 		M="$dir" "$@" modules >"$log" 2>&1; then
 		echo "probe: $name build OK"
 		find "$dir" -maxdepth 2 -name '*.ko' -exec cp -v {} "$DEST/" \;
@@ -187,6 +188,12 @@ build_provider() { # name dir log extra make args...
 		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$log" | head -40 || true
 	fi
 }
+[ -d "$VENDOR/vendor/oplus/kernel/boot/cmdline_parser" ] && \
+	build_provider cmdline_parser "$VENDOR/vendor/oplus/kernel/boot/cmdline_parser" \
+		CONFIG_OPLUS_FEATURE_SAUPWK=m CONFIG_OPLUS_FEATURE_OPLUSBOOT=m \
+		CONFIG_OPLUS_FEATURE_FTMMODE=m CONFIG_OPLUS_FEATURE_CHARGERPRESENT=m \
+		CONFIG_OPLUS_FEATURE_BUILDVARIANT=m CONFIG_OPLUS_FEATURE_CDT=m \
+		CONFIG_OPLUS_FEATURE_SHUTDOWN_SPEED=m CONFIG_OPLUS_FEATURE_BOOTARGS=m
 [ -d "$VENDOR/vendor/oplus/kernel/boot/bootmode" ] && \
 	build_provider bootmode "$VENDOR/vendor/oplus/kernel/boot/bootmode" \
 		CONFIG_OPLUS_FEATURE_BOOTMODE=m
@@ -194,8 +201,10 @@ build_provider() { # name dir log extra make args...
 	build_provider oplus_projectinfo "$VENDOR/vendor/oplus/kernel/boot/oplus_projectinfo" \
 		CONFIG_OPLUS_FEATURE_OPROJECT=m CONFIG_OPLUS_SYSTEM_KERNEL_QCOM=y
 [ -d "$VENDOR/vendor/oplus/kernel/device_info/device_info" ] && \
-	build_provider device_info "$VENDOR/vendor/oplus/kernel/device_info/device_info" \
-		CONFIG_OPLUS_DEVICE_IFNO=m
+	( sed -i '\|#include "../../../../fs/proc/internal.h"|d' \
+		"$VENDOR/vendor/oplus/kernel/device_info/device_info/device_info.c" && \
+	  build_provider device_info "$VENDOR/vendor/oplus/kernel/device_info/device_info" \
+		CONFIG_OPLUS_DEVICE_IFNO=m )
 
 # 8) Charging: the main oplus_chg_v2.ko (charger/v2) -- probe.
 CHG=$VENDOR/vendor/oplus/kernel/charger/v2

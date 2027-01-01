@@ -78,6 +78,7 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/linux/soc/qcom/wcd939x-i2c.h \
 		include/linux/qcom-iommu-util.h \
 		include/soc/qcom/crm.h \
+		include/soc/qcom/of_common.h \
 		include/linux/usb/dwc3-msm.h \
 		include/soc/qcom/minidump.h \
 		include/soc/oplus/system/boot_mode.h \

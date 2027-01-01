@@ -114,5 +114,29 @@ if [ -d "$S3910" ]; then
 		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$S3910_LOG" | head -40 || true
 	fi
 fi
+
+# 5) Display driver (OnePlusOSS display-drivers, msm_drm.ko) -- probe only.
+#    Needs DISPLAY_ROOT + CONFIG_ARCH_SUN=y so msm/Kbuild includes
+#    config/gki_sundisp.conf and gki_sundispconf.h; KERNEL_SRC/ROOT point at
+#    our GKI tree for its include paths.
+DISP=$VENDOR/vendor/qcom/opensource/display-drivers
+DISP_RC=0
+if [ -d "$DISP/msm" ]; then
+	echo "probe: building display msm_drm module"
+	DISP_LOG=$DEST/display-build.log
+	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h"
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$DISP_CFLAGS" \
+		M="$DISP/msm" DISPLAY_ROOT="$DISP" CONFIG_ARCH_SUN=y \
+		KERNEL_SRC="$SRC" KERNEL_ROOT="$SRC" modules \
+		>"$DISP_LOG" 2>&1; then
+		echo "probe: display build OK"
+		find "$DISP/msm" -maxdepth 1 -name '*.ko' -exec cp -v {} "$DEST/" \;
+	else
+		DISP_RC=1
+		echo "probe: display build FAILED; first errors:"
+		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$DISP_LOG" | head -40 || true
+	fi
+fi
 ls -lh "$DEST"
-exit "$S3910_RC"
+if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ]; then exit 1; fi

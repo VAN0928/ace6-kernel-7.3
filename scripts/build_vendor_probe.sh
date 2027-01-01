@@ -30,8 +30,8 @@ if grep -q '^obj-y += chips/$' "$VENDOR/$MODDIR/Makefile"; then
 	sed -i '\|^obj-y += chips/$|d' "$VENDOR/$MODDIR/Makefile"
 	echo "probe: disabled chips/ subdir in fetched HBP Makefile"
 fi
-make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
-	KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ \
+make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+	KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ KCFLAGS=-Wno-error \
 	M="$VENDOR/$MODDIR" CONFIG_TOUCHSCREEN_HBP_CORE=m modules \
 	>"$LOG" 2>&1
 rc=$?

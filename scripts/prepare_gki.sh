@@ -15,7 +15,8 @@ ACK_MERGE=eeb97cbfb69f326d2a90a3de6db6b4c7a95b3bf7   # ACK android18-7.3-lts (7.
 LINUX_STABLE=5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f # v7.3.11 (stable)
 ACK_MERGE_BASE=40e644b33189a8a592e6f3cb6518867a53099b29 # v7.3.6, ACK's second parent
 EXPECT_AUTO=8b0543376f1b1620c24ce8e517b2318217ed0f92 # `merge-tree -Xours` before hand reconciliation
-EXPECT_TREE=02acd9f48d89ea3de6ece4e01214f010626d5622 # GKI base tree after reconciliation + icc fix
+EXPECT_RECONCILED=e8f8d2117edbd421733d58027909afcc1d0cadce # merged tree, before icc.patch
+EXPECT_TREE=02acd9f48d89ea3de6ece4e01214f010626d5622 # GKI base tree after the icc fix
 
 GIT=${GIT:-git}
 $GIT --version >/dev/null || { echo "prepare_gki: git is required" >&2; exit 1; }
@@ -57,8 +58,8 @@ $GIT read-tree "$auto"
 $GIT apply --cached "$ROOT/patches/7.3.11/merge.patch"
 result=$($GIT write-tree)
 unset GIT_INDEX_FILE
-if [ "$result" != "$EXPECT_TREE" ]; then
-    echo "prepare_gki: reconciled tree $result != expected $EXPECT_TREE" >&2; exit 1
+if [ "$result" != "$EXPECT_RECONCILED" ]; then
+    echo "prepare_gki: reconciled tree $result != expected $EXPECT_RECONCILED" >&2; exit 1
 fi
 export GIT_AUTHOR_DATE="$($GIT show -s --format=%cI "$LINUX_STABLE")"
 export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"

@@ -4,7 +4,7 @@
 移植 Linux 7.3 LTS 内核的独立项目。参考已跑通的
 [UserCrazyLove/op13_kernel_7.3](https://github.com/UserCrazyLove/op13_kernel_7.3)
 （一加 13 / SM8750 的 ACK 7.3.11 移植）的方法论与公共补丁，但设备适配、
-配置、模块清单与打包全部按 Ace 6 自己的原厂备份重做。
+配置、模块清单与打包全部按 Ace 6 自己的原厂设备树与模块清单重做。
 
 ## 路线（与一加 13 7.3 移植一致）
 
@@ -35,7 +35,6 @@
 | 系统 | ColorOS 17 / Android 17 |
 | 原厂内核 | 6.6.118-android15-8 |
 | 恢复环境 | OrangeFox（A/B，槽位 a） |
-| 分区备份 | `C:\Users\Cms\Desktop\ace6-backup`（boot_a / init_boot_a / vendor_boot_a / dtbo_a / vbmeta_a / abl_a） |
 
 ## 构建
 

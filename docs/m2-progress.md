@@ -144,6 +144,22 @@
   boot_mode 1、boot_projectinfo 1、device_info 1、oplus_chg_v2 1）。
 - 仍只是编译 + modpost；还没有做 modinfo/insmod/真机充电测试。显示驱动
   （msm_drm）依旧失败未解决。
+
+### 模块元数据核对（run 53160055809 / artifact ace6-gki-7311-34）
+
+`scripts/build_vendor_probe.sh` 现在对编出的每个 `.ko` 运行 `modinfo`，生成
+`dist/vendor-probe/MANIFEST.txt` 并检查 vermagic。run 34 结果：
+
+- 17 个模块的 vermagic 全部是
+  `7.3.11-ace6 SMP preempt mod_unload modversions aarch64`，无异常。
+- 记录到的依赖链：`oplus_chg_v2` →
+  `boot_mode, oplus_bsp_boot_projectinfo, ufcs_class, device_info`；
+  `boot_mode` → `oplus_ftm_mode, oplusboot, oplus_charger_present`；
+  `oplus_bsp_boot_projectinfo` → `buildvariant, oplusboot`；
+  `oplus_hbp_core` → `panel_event_notifier, oplus_bsp_tp_notify`；
+  `oplus_bsp_tp_hbp_syna_s3910` → `oplus_hbp_core`。
+- 仍只是编译 + modinfo 静态检查，未加载到内核/真机；boot-only 测试镜像
+  （含 `ace6_hold_reboot=1` 调试 cmdline）在 run 33、34 中均重新生成。
 - S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
   `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
   目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在

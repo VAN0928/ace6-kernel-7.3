@@ -152,7 +152,7 @@ UFCS_RC=0
 if [ -d "$UFCS" ]; then
 	echo "probe: building charger ufcs_class module"
 	UFCS_LOG=$DEST/ufcs-build.log
-	UFCS_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -I$UFCS/include -I$UFCS/include/internal"
+	UFCS_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DCONFIG_OPLUS_UFCS_CLASS=1 -DOPLUS_CHG_KO_BUILD -I$VENDOR/vendor/oplus/kernel/charger/v2/include -I$UFCS/include -I$UFCS/include/internal"
 	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$UFCS_CFLAGS" \
 		M="$UFCS" CONFIG_OPLUS_UFCS_CLASS=m modules \

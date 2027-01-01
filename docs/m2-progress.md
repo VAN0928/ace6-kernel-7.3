@@ -92,6 +92,25 @@
 显示驱动目前编译不通过，未生成 `.ko`；也未开始改厂商源码。触摸栈的 4 个模块
 不受影响，仍然编译通过。
 
+### 后续探测（run 53123141266 / artifact ace6-gki-7311-15）
+
+- 又补了 5 个官方头：`include/linux/qcom-iommu-util.h`、`include/soc/qcom/crm.h`、
+  `include/linux/gunyah/gh_common.h`、`include/linux/usb/dwc3-msm.h`、
+  `include/soc/qcom/minidump.h`；`hdcp/msm_hdcp.c` 的 `.remove` 回调在 CI 副本中
+  改成了 7.3 要求的 `void` 签名；`msm_kms.h` 尝试显式 include `drm_atomic.h`。
+- 新的缺头文件：`soc/qcom/secure_buffer.h`、`oplus_panel.h`、
+  `linux/gunyah/gh_irq_lend.h`、`soc/oplus/system/oplus_project.h`（在 msm-kernel
+  或 OnePlus common 仓库里，待下载）。
+- **根本问题**：`msm_kms.h:176` 的 `struct drm_atomic_state base;` 报
+  incomplete type。在 ACK 7.3.6 源码里，`struct drm_atomic_state` 在其
+  `include/drm`、`drivers/gpu/drm`、`include/linux` 中**没有任何定义**（只剩声明/API），
+  即 7.3 已把它变成 DRM 内部不透明类型。厂商 6.6 显示驱动把该结构体内嵌进
+  `struct msm_kms_state` 的写法无法只靠加 include 修好，需要重设计原子状态
+  的分配/私有状态保存方式。这是显示移植的主要障碍，尚未开始处理。
+
+触摸栈的 `panel_event_notifier`、`oplus_bsp_tp_notify`、`oplus_hbp_core`、
+`oplus_bsp_tp_hbp_syna_s3910` 四个模块在 run 15 中仍编译通过。
+
 ## 参考
 
 - OnePlusOSS `android_kernel_modules_and_devicetree_oneplus_sm8750`

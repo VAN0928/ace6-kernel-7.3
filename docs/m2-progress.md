@@ -1,54 +1,67 @@
 # M2 厂商驱动试编记录（OnePlusOSS ace_6）
 
-## 流程
+## 当前结果（2026-01-01，run 53116550763，artifact ace6-gki-7311-11）
 
-`.github/workflows/build.yml` 现在：
+在 `7.3.11-ace6` GKI 上**首次编译出 3 个厂商模块**（只验证了编译 + modpost，
+尚未做 modinfo/insmod/真机测试）：
 
-1. `FETCH_VENDOR=1 bash scripts/fetch.sh` 拉取 OnePlusOSS
-   `oneplus/sm8750_b_16.0.0_ace_6` 的 `modules_and_devicetree` 仓库；
-2. GKI 7.3.11 构建；
-3. `bash scripts/build_vendor_probe.sh` 用 7.3 的 `src/common` +
-   `out/gki-7311` 试编 `vendor/oplus/kernel/tp/hbp/hbp`（`oplus_hbp_core`，
-   `CONFIG_TOUCHSCREEN_HBP_CORE=m`），日志写到
-   `dist/vendor-probe/hbp-build.log` 并随 artifact 上传。
-   该步骤 `continue-on-error: true`，所以 workflow 整体 green 但模块可能失败。
-   试编脚本临时做的处理（只改 CI 里 fetch 下来的副本）：删除
-   `obj-y += chips/`（先不编各芯片子驱动）、加 `KCFLAGS=-Wno-error`、加 `-k`。
+| 模块 | 来源 | 大小 | 说明 |
+| --- | --- | --- | --- |
+| `oplus_hbp_core.ko` | `vendor/oplus/kernel/tp/hbp/hbp` | 2.2 MB | HBP 触摸公共核心；试编时跳过 `chips/` 子目录（S3910 等芯片驱动另做） |
+| `oplus_bsp_tp_notify.ko` | `vendor/oplus/kernel/touchpanel/touchpanel_notify` | 114 KB | 导出 `touchpanel_event_call_notifier` 等符号 |
+| `panel_event_notifier.ko` | OnePlusOSS msm-kernel `drivers/soc/qcom/panel_event_notifier.c` | 195 KB | QCOM 面板事件通知（`CONFIG_QCOM_PANEL_EVENT_NOTIFIER=1`） |
 
-## 结果（run 53112208723 / artifact ace6-gki-7311-8）
+产物在 artifact `ace6-gki-7311-11` 的 `dist/vendor-probe/`。HBP 编译日志在
+`dist/vendor-probe/hbp-build.log`。
 
-GKI `7.3.11-ace6` 构建成功；**HBP 核心模块仍然编译失败**，已定位到：
+## 已做的移植性处理
 
-1. `hbp_notify.c`：需要 `CONFIG_QCOM_PANEL_EVENT_NOTIFIER`（Ace 6 走 QCOM
-   显示通知）。未定义时 `#if IS_ENABLED(...)` 走 MTK 分支，调用
-   `hbp_register_notify_cb_mtk` 未声明。需要：
-   - 在厂商配置里打开 `CONFIG_QCOM_PANEL_EVENT_NOTIFIER`；
-   - 提供 `include/linux/msm_drm_notify.h` 与
-     `include/linux/soc/qcom/panel_event_notifier.h`（OnePlusOSS msm-kernel
-     或 common 仓库里找，modules 仓库里没有）并把相应 include 目录加入 NOSTDINC_FLAGS；
-   - 或者提供 `panel_event_notifier` 的实现/头文件（原 6.6 包里有
-     `panel_event_notifier.ko`）。
-2. `chips/touch_custom.c`：`#include "hbp_core.h"` 找不到 —— 探测用的编译参数
-   缺 `-I` 模块根目录；需要在 Makefile 中确认 `ccflags-y += -I$(src)`（或
-   类似）在 7.3 下生效。
-3. `hbp_device.c`：`CREATE_TRACE_POINTS` + `#include "hbp_trace.h"`，
-   `trace/define_trace.h` 按 `./hbp_trace.h` 找不到文件 —— 同样是 include
-   路径问题（`hbp_trace.h` 实际就在模块目录里）。
-4. `hbp_healthinfo.c`：`strncpy` 在 7.3 内核头里已不存在（`include/linux/string.h`
-   现在只有 `strscpy`/`sized_strscpy` 等）—— 厂商代码里所有 `strncpy` 需要
-   逐个换成 `strscpy`/`strscpy_pad`（Ace 6 原厂源码是 6.6 写法）。
+- `scripts/fetch.sh`（`FETCH_VENDOR=1`）：拉取 OnePlusOSS `ace_6`
+  `modules_and_devicetree` 仓库（固定 commit `b8d60e4c`），并从 OnePlusOSS
+  `android_kernel_oneplus_sm8750` 的固定 commit `affd9c73` 只取 3 个 GPL
+  文件：`panel_event_notifier.c`、`include/linux/soc/qcom/panel_event_notifier.h`、
+  `include/linux/msm_drm_notify.h`，放到 `src/vendor-panel-notifier/`。
+- `vendor-compat/panel_event_notifier.Makefile`：外部模块 Makefile。
+- `vendor-compat/ace6_vendor_compat.h`：7.3 已移除 `strncpy`，提供和 C 语义
+  一致的 `ace6_strncpy` shim（强制 include，仅用于厂商模块试编）。
+- `scripts/build_vendor_probe.sh`（CI 步骤 `Probe vendor HBP module build (M2)`，
+  `continue-on-error: true`）：
+  - 编 `panel_event_notifier.ko`（需 `-DCONFIG_QCOM_PANEL_EVENT_NOTIFIER=1`）
+    和 `oplus_bsp_tp_notify.ko`；
+  - HBP：CI 里临时删掉 HBP Makefile 的 `obj-y += chips/` 只编核心；
+    `KCFLAGS` 加 `-Wno-error`（厂商 6.6 代码有大量 missing-prototypes 等）、
+    `-include ace6_vendor_compat.h`、`-DCONFIG_QCOM_PANEL_EVENT_NOTIFIER=1`、
+    `-I` 两个目录（HBP 模块目录 + `src/vendor-panel-notifier/include`）；
+    `KBUILD_EXTRA_SYMBOLS` 传两个依赖模块的 `Module.symvers`。
+- 这些都是**试编**：尚未写成正式的源码补丁（vendor patch），也没有做
+  `modinfo` / `insmod` / 真机验证。
+
+## 过程中定位并解决的问题
+
+1. HBP Makefile 的 `chips/` 子目录（focal/ft3683g 等）在 7.3 下报
+   missing-prototypes、函数指针类型不匹配等错误 → 本轮先跳过，芯片驱动待专门移植。
+2. `hbp_notify.c` 需要 `CONFIG_QCOM_PANEL_EVENT_NOTIFIER=1`，否则走 MTK 分支
+   调用未定义的 `hbp_register_notify_cb_mtk`。
+3. `chips/touch_custom.c`、`hbp_device.c` 的 bare include（`hbp_core.h`、
+   `./hbp_trace.h`）需要 `-I` 模块根目录。
+4. `hbp_healthinfo.c` 用 `strncpy`，7.3 内核头已无此函数 → compat shim。
+5. `panel_event_notifier.c` 若没有 `CONFIG_QCOM_PANEL_EVENT_NOTIFIER=1`，
+   头文件的 static inline 桩与源文件定义冲突 → 定义该宏。
+6. `oplus_hbp_core.ko` modpost 缺 `touchpanel_event_call_notifier` →
+   一起编 `oplus_bsp_tp_notify.ko` 并传符号表。
 
 ## 下一步
 
-- 解决上述 4 项后重新跑 HBP 核心探测，再逐个加入
-  `chips/touchpanel` 下 S3910 等芯片驱动。
-- 建立厂商模块编译的通用 include 路径与厂商配置（类似一加 13
-  `build_vendor_7311.sh` 的 `NOSTDINC_FLAGS`/`KBUILD_EXTRA_SYMBOLS`）。
-- 依次推进 SoC、显示、充电等模块；目前所有厂商模块都未产出可加载的 `.ko`。
+- 把试编里的临时 sed/宏/兼容 shim 变成正式、可审查的补丁（vendor 源码 patch）。
+- 移植 HBP 的芯片驱动（`chips/synaptics/s3910`、`chips/focal` 等），完成真实
+  触摸驱动；目前仍不能触摸。
+- 按同样方式推进 SoC/显示/充电模块；目前仅 3 个模块、远未到可启动。
+- 真机测试（先在 recovery/fastboot 临时启动，抓 pstore）。
 
 ## 参考
 
 - OnePlusOSS `android_kernel_modules_and_devicetree_oneplus_sm8750`
-  （`oneplus/sm8750_b_16.0.0_ace_6`）—— 全部 HBP / 充电 / 显示驱动源码与
-  ktm-24851 设备树来源。
+  （`oneplus/sm8750_b_16.0.0_ace_6`，`b8d60e4ca773ae7ffcfa62fe9611f2454561b556`）。
+- OnePlusOSS `android_kernel_oneplus_sm8750`
+  （`oneplus/sm8750_b_16.0.0_ace_6`，`affd9c73e846c6a0e4c8d564f5baedd448a65570`）。
 - 一加 13 的 `scripts/build_vendor_7311.sh` 与 `scripts/stage_*_7311.sh`。

@@ -79,7 +79,10 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/linux/qcom-iommu-util.h \
 		include/soc/qcom/crm.h \
 		include/linux/usb/dwc3-msm.h \
-		include/soc/qcom/minidump.h; do
+		include/soc/qcom/minidump.h \
+		include/soc/oplus/system/boot_mode.h \
+		include/soc/oplus/system/oplus_project.h \
+		include/soc/oplus/device_info.h; do
 		mkdir -p "$MSM_INC/$(dirname "$h")"
 		curl -fsSL --retry 3 -o "$MSM_INC/$h" "$RAW/$h" || {
 			echo "fetch: failed to download $h" >&2; exit 1; }

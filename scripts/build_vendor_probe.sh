@@ -172,8 +172,20 @@ CHG_RC=0
 if [ -d "$CHG" ]; then
 	echo "probe: building charger oplus_chg_v2 module"
 	CHG_LOG=$DEST/chg-v2-build.log
-	CHG_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DOPLUS_CHG_KO_BUILD -DCONFIG_OPLUS_CHG_V2=1 -DCONFIG_OPLUS_UFCS_CLASS=1 -I$CHG/include -I$CHG/ufcs/include -I$CHG/ufcs/include/internal"
-	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+	CHG_GEN=$DEST/gen-chg
+	mkdir -p "$CHG_GEN"
+	# Official generator: oplus_chg_ic.h needs oplus_chg_ic_cfg.h derived from
+	# config/oplus_chg_ic.json + config/ic/*.json (normally a Kleaf action).
+	if python3 "$CHG/scripts/ic_cfg_parse.py" "$CHG/config/oplus_chg_ic.json" \
+		-hd "$CHG_GEN/oplus_chg_ic_cfg.h" -s "$CHG_GEN/oplus_chg_ic_cfg_str.h" \
+		>"$DEST/gen-chg.log" 2>&1; then
+		echo "probe: generated oplus_chg_ic_cfg.h ($(wc -c < "$CHG_GEN/oplus_chg_ic_cfg.h") bytes)"
+	else
+		echo "probe: ic_cfg_parse FAILED; see gen-chg.log"
+		tail -5 "$DEST/gen-chg.log" || true
+	fi
+	CHG_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DOPLUS_CHG_KO_BUILD -DCONFIG_OPLUS_CHG_V2=1 -DCONFIG_OPLUS_UFCS_CLASS=1 -I$ROOT/src/vendor-msm-include/include -I$CHG_GEN -I$CHG/include -I$CHG/ufcs/include -I$CHG/ufcs/include/internal"
+	if python3 -c "import sys" && make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$CHG_CFLAGS" \
 		M="$CHG" CONFIG_OPLUS_CHG_V2=m modules \
 		>"$CHG_LOG" 2>&1; then

@@ -1,0 +1,15 @@
+# Ace6 7.3.11 source pins.  `path<TAB>url<TAB>revision<TAB>what`
+# Recorded by scripts/fetch.sh; commit this file after changing a pin.
+#
+# The GKI kernel itself is NOT listed here: it is the deterministic merge of
+#   Android Common Kernel android18-7.3-lts @ eeb97cbfb69f326d2a90a3de6db6b4c7a95b3bf7 (7.3.6)
+#   Linux v7.3.11                    @ 5e357b17c0c27529e0b1b9f1cf9abac3050b4d6f
+# with reviewed conflict resolution in patches/7.3.11/, assembled by
+# scripts/prepare_gki.sh (which fails if the merge result is not what the
+# patches were written against).
+#
+# Vendor drivers are the official OnePlusOSS ace_6 Android 16 (6.6.118) sources.
+src/mods8750	https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8750.git	oneplus/sm8750_b_16.0.0_ace_6	OnePlus skyrocket modules+DT (ace_6)
+src/oplus_common	https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8750.git	oneplus/sm8750_b_16.0.0_ace_6	OnePlus skyrocket GKI common (ace_6)
+src/oplus_msm	https://github.com/OnePlusOSS/android_kernel_oneplus_sm8750.git	oneplus/sm8750_b_16.0.0_ace_6	OnePlus skyrocket msm-kernel (ace_6)
+src/mkbootimg	https://android.googlesource.com/platform/system/tools/mkbootimg	main-kernel-build-2024	AOSP mkbootimg

@@ -1,0 +1,7 @@
+/src/
+/out/
+/dist/
+/tools/
+*.log
+*.img
+*.zip

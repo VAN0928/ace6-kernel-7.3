@@ -1,0 +1,93 @@
+name: ace6-gki-7.3
+
+on:
+  workflow_dispatch:
+    inputs:
+      localversion:
+        description: 'LOCALVERSION suffix'
+        default: '-ace6'
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'scripts/**'
+      - 'device/**'
+      - 'patches/**'
+      - 'configs/**'
+      - 'README.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ace6-gki-73-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev \
+            libdw-dev libunwind-dev libcap-dev libnuma-dev libpci-dev \
+            python3-dev dwarves zstd libzstd-dev python3 rsync kmod ccache \
+            cpio wget ca-certificates e2fsprogs erofs-utils lz4 zip unzip \
+            git perl
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | \
+            sudo tee /etc/apt/trusted.gpg.d/llvm-snapshot.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | \
+            sudo tee /etc/apt/sources.list.d/llvm-22.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-22 lld-22 llvm-22 libclang-22-dev
+          echo "/usr/lib/llvm-22/bin" >> "$GITHUB_PATH"
+          echo "LIBCLANG_PATH=/usr/lib/llvm-22/lib" >> "$GITHUB_ENV"
+          /usr/lib/llvm-22/bin/clang --version | head -1
+
+      - name: Install Rust 1.98.1 and bindgen
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+            sh -s -- -y --profile minimal --default-toolchain 1.98.1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup component add rust-src --toolchain 1.98.1
+          rustc --version
+          cargo install --locked bindgen-cli --version 0.72.1
+          bindgen --version
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-ace6-gki73-${{ github.run_id }}
+          restore-keys: ccache-ace6-gki73-
+
+      - name: Fetch vendor sources
+        run: bash scripts/fetch.sh
+
+      - name: Prepare ACK 7.3.6 + Linux 7.3.11 GKI tree
+        run: bash scripts/prepare_gki.sh
+
+      - name: Build GKI kernel
+        run: |
+          export LOCALVERSION="${{ github.event.inputs.localversion || '-ace6' }}"
+          bash scripts/build_gki.sh
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ace6-gki-7311-${{ github.run_number }}
+          path: |
+            dist/
+            out/gki-7311/.config
+            out/gki-7311/include/config/kernel.release
+          if-no-files-found: warn
+          retention-days: 14

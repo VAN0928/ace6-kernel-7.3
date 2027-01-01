@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Fetch pinned source inputs into src/ (shallow).
+#
+# The GKI kernel itself is assembled by scripts/prepare_gki.sh from the
+# pinned ACK + Linux stable commits; this script fetches the remaining
+# inputs. Vendor sources (large, only needed from M2 on) are fetched with
+# FETCH_VENDOR=1; they are the official OnePlusOSS ace_6 Android 16 (6.6.118)
+# branches. Pins live in configs/sources.lock and are bumped deliberately.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+GIT=${GIT:-git}
+FETCH_VENDOR=${FETCH_VENDOR:-0}
+
+MKBOOTIMG_URL=https://android.googlesource.com/platform/system/tools/mkbootimg
+MKBOOTIMG_BRANCH=main-kernel-build-2024
+VENDOR_REPOS=(
+	"src/mods8750|https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8750.git|oneplus/sm8750_b_16.0.0_ace_6|OnePlus ace_6 modules+DT"
+	"src/oplus_common|https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8750.git|oneplus/sm8750_b_16.0.0_ace_6|OnePlus ace_6 GKI common"
+	"src/oplus_msm|https://github.com/OnePlusOSS/android_kernel_oneplus_sm8750.git|oneplus/sm8750_b_16.0.0_ace_6|OnePlus ace_6 msm-kernel"
+)
+
+fetch() { # fetch <path> <url> <rev-or-branch> <what>
+	local path=$1 url=$2 rev=$3 what=$4
+	if [ -d "$path/.git" ] && [ "$($GIT -C "$path" rev-parse -q --verify HEAD 2>/dev/null)" = "$($GIT -C "$path" rev-parse -q --verify FETCH_HEAD 2>/dev/null || true)" ]; then
+		echo "$path: present (${what})"
+		return 0
+	fi
+	[ ! -e "$path" ] || { echo "fetch: $path exists but is not the pinned checkout; remove it" >&2; return 1; }
+	mkdir -p "$path"
+	$GIT -C "$path" init -q
+	$GIT -C "$path" remote add origin "$url"
+	if ! $GIT -C "$path" fetch -q --depth 1 --no-tags origin "$rev" 2>/dev/null; then
+		echo "fetch: $what ($rev) failed from $url" >&2
+		return 1
+	fi
+	$GIT -C "$path" -c advice.detachedHead=false checkout -q FETCH_HEAD
+	echo "$path: $( $GIT -C "$path" rev-parse --short HEAD ) ($what)"
+}
+
+mkdir -p src
+fetch src/mkbootimg "$MKBOOTIMG_URL" "$MKBOOTIMG_BRANCH" "AOSP mkbootimg"
+
+if [ "$FETCH_VENDOR" = 1 ]; then
+	for spec in "${VENDOR_REPOS[@]}"; do
+		IFS='|' read -r path url rev what <<< "$spec"
+		fetch "$path" "$url" "$rev" "$what"
+	done
+else
+	echo "vendor sources skipped (FETCH_VENDOR=1 fetches OnePlusOSS ace_6 modules/common/msm)"
+fi

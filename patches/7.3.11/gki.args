@@ -1,0 +1,125 @@
+# 7.3.11 GKI options for the Ace6 port, one scripts/config argument per line
+# (an option and its value are separate lines). Read by scripts/build_gki.sh.
+#
+# Derived from the options the OnePlus 13 7.3.11 port needs for the Android 17
+# / 6.6 vendor stack; bits that are purely OnePlus 13 (scheduler stack,
+# KernelSU, memcomp) are NOT here -- they belong to later stages.
+
+# --- Android / Rust binder ---
+-e
+RUST
+-e
+ANDROID_BINDER_IPC_RUST
+-e
+ASHMEM_RUST
+-e
+GENDWARFKSYMS
+
+# --- GKI module set Android 17 may probe ---
+-m
+MTD
+-m
+MTD_BLKDEVS
+-m
+MTD_BLOCK
+-m
+MTD_OOPS
+-m
+MTD_BLOCK2MTD
+-m
+MTD_OF_PARTS
+-m
+TLS
+-m
+PTP_1588_CLOCK_KVM
+-m
+DRM_LONTIUM_LT9611UXC
+-m
+COMMON_CLK_SCMI
+-m
+IIO_BUFFER_CB
+-m
+CORESIGHT
+
+# --- netfilter modules used by the ColorOS network stack ---
+-e
+IP_NF_TARGET_TTL
+-e
+IP6_NF_TARGET_HL
+-e
+NETFILTER_XT_MATCH_ADDRTYPE
+-e
+NETFILTER_XT_SET
+-e
+IP6_NF_NAT
+-e
+IP6_NF_TARGET_MASQUERADE
+-e
+IP_SET
+-e
+IP_SET_HASH_IP
+-e
+IP_SET_HASH_NET
+-e
+IP_SET_HASH_IPPORT
+-e
+IP_SET_HASH_NETPORT
+-e
+IP_SET_LIST_SET
+
+# --- Android / vendor assumptions (module loading, pstore) ---
+-d
+STATIC_USERMODEHELPER
+-d
+HWMON
+-e
+TMPFS_XATTR
+-e
+TMPFS_POSIX_ACL
+-e
+RD_ZSTD
+-e
+PSTORE_RAM
+-e
+MEMCG_V1
+-e
+DEBUG_INFO_BTF
+-e
+DEBUG_INFO_BTF_MODULES
+-e
+MODULE_ALLOW_BTF_MISMATCH
+-e
+MODULE_SIG_SHA256
+-e
+CMDLINE_EXTEND
+-e
+PID_IN_CONTEXTIDR
+--set-val
+LOG_BUF_SHIFT
+18
+
+# --- bring-up tuning: hardening with a hot-path cost is off; PAC, BTI, stack
+#     protector and SELinux stay ---
+-d
+CFI
+-d
+KASAN
+-d
+KFENCE
+-d
+SHADOW_CALL_STACK
+-d
+HARDENED_USERCOPY
+-d
+UBSAN
+-d
+FORTIFY_SOURCE
+-d
+ARM64_SVE
+-d
+ARM64_SME
+-d
+PANIC_ON_OOPS
+--set-str
+CMDLINE
+console=ttynull stack_depot_disable=on cgroup_disable=pressure kasan.stacktrace=off kvm-arm.mode=protected bootconfig

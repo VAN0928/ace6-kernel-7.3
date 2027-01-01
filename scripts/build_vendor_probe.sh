@@ -165,5 +165,25 @@ if [ -d "$UFCS" ]; then
 		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$UFCS_LOG" | head -40 || true
 	fi
 fi
+
+# 7) Charging: the main oplus_chg_v2.ko (charger/v2) -- probe.
+CHG=$VENDOR/vendor/oplus/kernel/charger/v2
+CHG_RC=0
+if [ -d "$CHG" ]; then
+	echo "probe: building charger oplus_chg_v2 module"
+	CHG_LOG=$DEST/chg-v2-build.log
+	CHG_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DOPLUS_CHG_KO_BUILD -DCONFIG_OPLUS_CHG_V2=1 -DCONFIG_OPLUS_UFCS_CLASS=1 -I$CHG/include -I$CHG/ufcs/include -I$CHG/ufcs/include/internal"
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$CHG_CFLAGS" \
+		M="$CHG" CONFIG_OPLUS_CHG_V2=m modules \
+		>"$CHG_LOG" 2>&1; then
+		echo "probe: oplus_chg_v2 build OK"
+		find "$CHG" -maxdepth 1 -name '*.ko' -exec cp -v {} "$DEST/" \;
+	else
+		CHG_RC=1
+		echo "probe: oplus_chg_v2 build FAILED; first errors:"
+		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$CHG_LOG" | head -40 || true
+	fi
+fi
 ls -lh "$DEST"
-if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ]; then exit 1; fi
+if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi

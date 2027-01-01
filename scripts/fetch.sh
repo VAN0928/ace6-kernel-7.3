@@ -88,6 +88,19 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 			echo "fetch: failed to download $h" >&2; exit 1; }
 	done
 	echo "fetched msm-kernel display headers (pin ${MSM_PIN:0:10}) -> $MSM_INC"
+	# The msm-kernel include/soc/oplus/device_info.h is a symlink into the
+	# mounted vendor tree; boot_mode.h/oplus_project.h wrappers point at
+	# soc/oplus/boot/*. Provide the real files from the official modules repo
+	# under the include paths the vendor sources expect.
+	mkdir -p "$MSM_INC/include/soc/oplus/boot"
+	MODS=src/mods8750
+	cp "$MODS/vendor/oplus/kernel/boot/include/boot_mode.h" \
+	   "$MSM_INC/include/soc/oplus/boot/boot_mode.h"
+	cp "$MODS/vendor/oplus/kernel/boot/include/oplus_project.h" \
+	   "$MSM_INC/include/soc/oplus/boot/oplus_project.h"
+	cp "$MODS/vendor/oplus/kernel/device_info/device_info/device_info.h" \
+	   "$MSM_INC/include/soc/oplus/device_info.h"
+	echo "installed real oplus boot/device_info headers -> $MSM_INC"
 else
 	echo "vendor sources skipped (FETCH_VENDOR=1 fetches OnePlusOSS ace_6 modules/common/msm)"
 fi

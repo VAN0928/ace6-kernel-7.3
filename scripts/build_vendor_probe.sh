@@ -184,7 +184,7 @@ if [ -d "$CHG" ]; then
 		echo "probe: ic_cfg_parse FAILED; see gen-chg.log"
 		tail -5 "$DEST/gen-chg.log" || true
 	fi
-	CHG_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DOPLUS_CHG_KO_BUILD -DCONFIG_OPLUS_CHG_V2=1 -DCONFIG_OPLUS_UFCS_CLASS=1 -I$ROOT/src/vendor-msm-include/include -I$CHG_GEN -I$CHG/include -I$CHG/ufcs/include -I$CHG/ufcs/include/internal"
+	CHG_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_vendor_compat.h -DOPLUS_CHG_KO_BUILD -DCONFIG_OPLUS_CHG_V2=1 -DCONFIG_OPLUS_UFCS_CLASS=1 -I$ROOT/src/vendor-msm-include/include -I$CHG_GEN -I$CHG/include -I$CHG/ufcs/include -I$CHG/ufcs/include/internal -I$VENDOR/vendor/oplus/kernel/charger/test-kit -I$VENDOR/vendor/oplus/kernel/boot/include -I$VENDOR/vendor/oplus/kernel/device_info/device_info"
 	if python3 -c "import sys" && make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$CHG_CFLAGS" \
 		M="$CHG" CONFIG_OPLUS_CHG_V2=m modules \

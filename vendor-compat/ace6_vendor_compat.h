@@ -14,6 +14,10 @@
 #include <linux/string.h>
 #include <linux/types.h>
 #include <linux/hrtimer.h>
+#include <linux/timer.h>
+#include <linux/pm_wakeup.h>
+#include <linux/alarmtimer.h>
+#include <linux/fb.h>
 
 #ifndef strncpy
 static inline char *ace6_strncpy(char *dest, const char *src, size_t count)
@@ -42,6 +46,41 @@ static inline void ace6_hrtimer_init(struct hrtimer *timer, clockid_t clock_id,
 	hrtimer_setup(timer, timer->function, clock_id, mode);
 }
 #define hrtimer_init ace6_hrtimer_init
+#endif
+
+/* Legacy timer API names removed by 7.3. */
+#ifndef del_timer
+#define del_timer(timer) timer_delete(timer)
+#endif
+#ifndef del_timer_sync
+#define del_timer_sync(timer) timer_delete_sync(timer)
+#endif
+#ifndef from_timer
+#define from_timer(var, callback_timer, timer_fieldname) \
+	timer_container_of(var, callback_timer, timer_fieldname)
+#endif
+
+/* Legacy wakeup source API name removed by 7.3. */
+#ifndef wakeup_source_remove
+#define wakeup_source_remove(ws) wakeup_source_unregister(ws)
+#endif
+
+/* Legacy alarmtimer names removed by 7.3. */
+#ifndef alarm_start_relative
+#define alarm_start_relative(alarm, delta) \
+	alarm_start_timer((alarm), (delta), true)
+#endif
+#ifndef ALARMTIMER_NORESTART
+enum alarmtimer_restart {
+	ALARMTIMER_NORESTART = 0,
+	ALARMTIMER_RESTART = 1,
+};
+#endif
+
+/* 7.3 removed the fb notifier blank event; vendor code only compares it in
+ * its own fb fallback callback when CONFIG_DRM_MSM is not built in. */
+#ifndef FB_EVENT_BLANK
+#define FB_EVENT_BLANK 0x09
 #endif
 
 #endif /* _ACE6_VENDOR_COMPAT_H */

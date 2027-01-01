@@ -21,6 +21,14 @@ Ace 6（PLQ110 / ktm-24851）的原厂设备树来自 OnePlusOSS `ace_6` 分支�
 | `phy/qualcomm/phy-qcom-qmp-ufs.c` | `qcom,sm8750-qmp-ufs-phy` | `qcom,ufs-phy-qmp-v4-sun` |
 | `soc/qcom/llcc-qcom.c` | `qcom,sm8750-llcc` | `qcom,sun-llcc` |
 | `remoteproc/qcom_q6v5_pas.c` | `qcom,sm8750-mpss-pas` | `qcom,sun-modem-pas` |
+| `usb/dwc3/dwc3-qcom.c` | `qcom,snps-dwc3` | `qcom,dwc-usb3-msm` |
+| `phy/qualcomm/phy-qcom-m31-eusb2.c` | `qcom,sm8750-m31-eusb2-phy` | `qcom,usb-m31-eusb2-phy` |
+| `phy/qualcomm/phy-qcom-qmp-combo.c` | `qcom,sm8750-qmp-usb3-dp-phy` | `qcom,usb-ssphy-qmp-dp-combo` |
+
+USB 相关配置也已加入 `device/ace6/base.config`：`CONFIG_PHY_QCOM_M31_EUSB=y`、
+`CONFIG_USB_DWC3_QCOM=y`（后者原本就是 GKI 的 `=y`）。以上由
+run [53126600620](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53126600620)
+编译通过；仅证明配置与补丁可编译，USB 是否真正工作需真机验证。
 
 interconnect 别名对应关系（原厂名 → 上游数据）：
 

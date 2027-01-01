@@ -49,6 +49,11 @@
   未做 modinfo/insmod 或真机测试，也还不能触摸；详见
   [docs/m2-progress.md](docs/m2-progress.md)。显示驱动 `msm_drm` 已开始试编，
   目前仍缺 vendor 头文件和 DRM API 适配，详见同一文档。
+- **M1 补充**：USB 驱动别名已加入 `0002-sm8750-sun-compat.patch`
+  （`qcom,dwc-usb3-msm`、`qcom,usb-m31-eusb2-phy`、`qcom,usb-ssphy-qmp-dp-combo`），
+  `base.config` 增加了 `CONFIG_PHY_QCOM_M31_EUSB=y`，已由
+  [run 53126600620](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53126600620)
+  编译验证（`7.3.11-ace6`）。USB 实际功能仍需真机验证。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。
 
 路线细节见 [docs/porting-plan.md](docs/porting-plan.md)。

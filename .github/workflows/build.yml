@@ -80,6 +80,9 @@ jobs:
           export LOCALVERSION="${{ github.event.inputs.localversion || '-ace6' }}"
           bash scripts/build_gki.sh
 
+      - name: Make boot-only test image
+        run: bash scripts/make_boot_test.sh
+
       # M2 probe: expected to fail until the OnePlusOSS ace_6 HBP touch
       # driver is ported to 7.3. The log is uploaded with the artifacts.
       - name: Probe vendor HBP module build (M2)

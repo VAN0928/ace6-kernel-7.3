@@ -232,6 +232,10 @@ if [ -d "$CHG" ]; then
 	# In an out-of-tree build $(src) is not the vendor directory for this
 	# Makefile's include; point it at the fetched vendor Makefile.json-build.
 	sed -i 's#^include $(srctree)/$(src)/Makefile.json-build#include $(M)/Makefile.json-build#' "$CHG/Makefile"
+	# oplus_chg_v2 imports IIO consumer symbols; 7.3 enforces symbol namespaces.
+	grep -q 'MODULE_IMPORT_NS("IIO_CONSUMER")' "$CHG/oplus_chg_core.c" || {
+		printf '\n#include <linux/module.h>\nMODULE_IMPORT_NS("IIO_CONSUMER");\n' >> "$CHG/oplus_chg_core.c"
+	}
 	CHG_SYMS="$PROV_SYMS"
 	[ -s "$UFCS/Module.symvers" ] && CHG_SYMS="$CHG_SYMS $UFCS/Module.symvers"
 	if python3 -c "import sys" && make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \

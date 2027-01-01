@@ -17,14 +17,21 @@
 
 ## 当前状态
 
-- **M0（本次，GKI 层）**：ACK 7.3.6 + Linux 7.3.11 合并树准备脚本、
-  GKI 构建脚本、CI（clang 22 / rustc 1.98.1 / bindgen 0.72.1）——
-  目标产出 7.3.11 `Image`、`.config`、`Module.symvers`、GKI 模块包。
-- M1：Ace 6 平台配置（SM8750 时钟 / pinctrl / interconnect / UFS / USB PHY /
-  SMMU / remoteproc）进内核。
+- **M0（已完成，2027-01-01，[run 53100476380](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53100476380)）**：
+  ACK 7.3.6 + Linux 7.3.11 确定性合并、Ace 6 基础平台配置进入 GKI，
+  CI（clang 22.1.8 / Rust 1.98.1 / bindgen 0.72.1）构建出
+  **`7.3.11-ace6`**：`Image` 39,248,384 字节（ARM64 `ARMd`），
+  `Module.symvers`，241 个 GKI `.ko`。产物在 Actions artifact
+  `ace6-gki-7311-2`。**目前只有 GKI 内核与 GKI 模块，不含厂商驱动，
+  还不能刷机启动。**
+- **M1（下一步）**：核对 Ace 6 平台配置的依赖与启动必需项（原厂 `boot.load`
+  对照：PMIC glink、LLCC、TSENS、SMMU、UFS、USB PHY 等），补一加 13
+  7.3 移植里的 ACK 兼容补丁（SELinux netlink、thermal DT 解析等）。
 - M2：OnePlusOSS `ace_6` 驱动移植（SoC 基础 → UFS/USB → 显示 → 触摸 → 充电），
   按一加 13 的经验拆 `soc` / `media` / `vendor` / `audcam` 四个阶段。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。
+
+路线细节见 [docs/porting-plan.md](docs/porting-plan.md)。
 
 ## 设备
 
@@ -47,10 +54,14 @@ GitHub Actions 的 `ace6-gki-7.3` workflow（push 到 `main` 或手动触发）�
 bindgen 0.72.1、pahole、bc/bison/flex 等内核依赖：
 
 ```sh
-bash scripts/fetch.sh       # OnePlusOSS ace_6 源码 + mkbootimg
+bash scripts/fetch.sh       # mkbootimg（FETCH_VENDOR=1 时另取 OnePlusOSS ace_6 三仓库）
 bash scripts/prepare_gki.sh # ACK 7.3.6 + Linux v7.3.11 -> src/common
 bash scripts/build_gki.sh   # Image + 模块 -> dist/
 ```
+
+CI 使用 Ubuntu 24.04 的 pahole 1.25（低于 BTF 需要的 1.26），因此构建脚本
+自动关掉了 `DEBUG_INFO_BTF`；其余校验项全部通过。GKI 模块是内建 GKI 驱动，
+不含 OnePlusOSS 厂商模块。
 
 ## 风险
 

@@ -1,13 +1,12 @@
 # 设备调研笔记（2026-12-30）
 
-以下内容来自本机原厂分区备份（`boot_a` / `vendor_boot_a` / `dtbo_a`，经核对为当前
-ColorOS 17、内核 6.6.118 的镜像）和原厂模块清单。
+以下内容整理自 Ace 6 原厂设备树与模块清单（ColorOS 17、内核 6.6.118）。
 
 ## 设备树
 
-- `vendor_boot_a.img` 的 ramdisk 之后有基础 SoC DTB，包含 sun / sunp / tuna / kera
-  等平台；本机对应的根 compatible 是 `qcom,sun`（不是 `qcom,sm8750`）。
-- `dtbo_a.img` 有 10 个 ktm 设备叠加 DTB，model 为
+- `vendor_boot` 的 ramdisk 之后有基础 SoC DTB，包含 sun / sunp / tuna / kera
+  等平台；Ace 6 对应的根 compatible 是 `qcom,sun`（不是 `qcom,sm8750`）。
+- `dtbo` 有 10 个 ktm 设备叠加 DTB，model 为
   `Qualcomm Technologies, Inc. Sun MTP,ktm-g_ti` 或 `...ktm-g_mpc`。
 - 运行系统里 `ro.boot.dtbo_idx = 9`，即实际生效的是 dtbo #9：model
   `ktm-g_mpc`，`oplus,gauge-id = <4>`，`oplus,hw-id = <0x28 0x18 0x21 0x11 0x19 0x20>`，

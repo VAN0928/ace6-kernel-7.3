@@ -58,8 +58,9 @@ if [ -f patches/7.3.11/gki.args ]; then
 fi
 "$SRC/scripts/config" --file "$ROOT/$OUT/.config" --set-str LOCALVERSION "$LOCALVERSION" -d LOCALVERSION_AUTO
 
-FRAGMENTS=()
-for f in device/ace6/base.config device/ace6/*.config; do
+FRAGMENTS=(device/ace6/base.config)
+for f in device/ace6/*.config; do
+	[ "$f" = "device/ace6/base.config" ] && continue
 	[ -e "$ROOT/$f" ] || continue
 	FRAGMENTS+=("$f")
 done

@@ -15,7 +15,6 @@
 #include <linux/types.h>
 #include <linux/hrtimer.h>
 #include <linux/timer.h>
-#include <linux/pm_wakeup.h>
 #include <linux/alarmtimer.h>
 #include <linux/fb.h>
 

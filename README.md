@@ -47,7 +47,8 @@
   `oplus_bsp_tp_notify.ko`、`panel_event_notifier.ko`
   （artifact `ace6-gki-7311-12` 的 `dist/vendor-probe/`）。只经过编译/modpost，
   未做 modinfo/insmod 或真机测试，也还不能触摸；详见
-  [docs/m2-progress.md](docs/m2-progress.md)。
+  [docs/m2-progress.md](docs/m2-progress.md)。显示驱动 `msm_drm` 已开始试编，
+  目前仍缺 vendor 头文件和 DRM API 适配，详见同一文档。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。
 
 路线细节见 [docs/porting-plan.md](docs/porting-plan.md)。

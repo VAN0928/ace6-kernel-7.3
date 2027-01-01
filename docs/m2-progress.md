@@ -63,6 +63,35 @@
 - 按同样方式推进 SoC/显示/充电模块；目前仅 3 个模块、远未到可启动。
 - 真机测试（先在 recovery/fastboot 临时启动，抓 pstore）。
 
+## 显示驱动试编（run 53120513471 / artifact ace6-gki-7311-14）
+
+已把 OnePlusOSS `vendor/qcom/opensource/display-drivers/msm`（`msm_drm`，
+`CONFIG_ARCH_SUN=y`）加入试编。当前仍然失败，但比上一轮推进了：
+
+- 已从 OnePlusOSS msm-kernel 固定提交 `affd9c73` 下载到
+  `src/vendor-msm-include/include/` 的 6 个头：
+  `hdcp_qseecom.h`、`soc/qcom/msm_mmrm.h`、`gunyah/gh_rm_drv.h`、
+  `gunyah/gh_msgq.h`、`soc/qcom/altmode-glink.h`、`soc/qcom/wcd939x-i2c.h`；
+  并加了 `mm-drivers/msm_ext_display/include` 路径。上一轮的这些“找不到头文件”
+  错误已消失。
+- 试编脚本在 CI 副本里把 `msm/Kbuild` 的 `-Werror` 改成 `-Wno-error`，但
+  `hdcp/msm_hdcp.c:332` 的 platform `.remove` 函数指针类型不匹配（7.3 要求返回
+  void）仍以 error 形式报出，需要真正改源码。
+- 还缺的头文件（错误日志中出现）：
+  `linux/qcom-iommu-util.h`、`soc/qcom/crm.h`、`gh_common.h`
+  （gunyah/gh_rm_drv.h 依赖）、`linux/usb/dwc3-msm.h`、
+  `soc/qcom/minidump.h`。需要在 vendor/msm 源码树中定位并把对应 include
+  目录加入 `KCFLAGS`，或继续从 msm-kernel 固定提交下载到
+  `src/vendor-msm-include/`。
+- 真实 API 错误：`msm_kms.h:175` `field has incomplete type 'struct drm_atomic_state'`
+  —— 7.3 的 DRM 头不再通过间接 include 提供该结构，需要给相关头/源文件补
+  `#include <drm/drm_atomic.h>` 或等价修复。
+- 日志：artifact `ace6-gki-7311-14` 的 `dist/vendor-probe/display-build.log`
+  （脚本只打印前 40 条错误到 job log）。
+
+显示驱动目前编译不通过，未生成 `.ko`；也未开始改厂商源码。触摸栈的 4 个模块
+不受影响，仍然编译通过。
+
 ## 参考
 
 - OnePlusOSS `android_kernel_modules_and_devicetree_oneplus_sm8750`

@@ -31,6 +31,7 @@ char oplus_display_notify_tp_ops[4096] __aligned(8);
 /* Function symbols: return 0 in a pointer-sized register. */
 #define ACE6_STUB(name) long name(void) { return 0; }
 
+ACE6_STUB(__oplus_read_apl_thread_ctl)
 ACE6_STUB(bl_ic_ktz8868_exit)
 ACE6_STUB(bl_ic_ktz8868_init)
 ACE6_STUB(bl_ic_ktz8868_set_brightness)

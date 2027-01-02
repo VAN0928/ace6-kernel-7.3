@@ -1,0 +1,70 @@
+diff --git a/fs/pstore/ram.c b/fs/pstore/ram.c
+--- a/fs/pstore/ram.c
++++ b/fs/pstore/ram.c
+@@ -21,6 +21,8 @@
+ #include <linux/of.h>
+ #include <linux/of_address.h>
+ #include <linux/of_reserved_mem.h>
++#include <linux/memblock.h>
++#include <linux/string.h>
+ #include <linux/mm.h>
+ 
+ #include "internal.h"
+@@ -737,6 +739,41 @@
+ 	return 0;
+ }
+ 
++/*
++ * Ace 6 debug: pin the ramoops window to the address another kernel
++ * (stock 6.6 / recovery) selected, so pstore written by this 7.3 kernel
++ * can be read back after switching kernels.  Usage on cmdline:
++ *     ace6_ramoops=<phys_addr>,<size>
++ * The range is reserved before arm64_memblock_init() scans reserved-memory,
++ * so dynamic carveouts (including this DT's ramoops_mem) avoid it.
++ */
++static phys_addr_t ace6_ramoops_addr;
++static size_t ace6_ramoops_size;
++
++static int __init ace6_ramoops_setup(char *p)
++{
++	char *end;
++	phys_addr_t addr;
++	size_t size;
++
++	addr = memparse(p, &end);
++	if (end == p || *end != ',')
++		return -EINVAL;
++	size = memparse(end + 1, &end);
++	if (*end != '\0' || !addr || !size)
++		return -EINVAL;
++
++	if (memblock_reserve(addr, size)) {
++		pr_err("ace6: cannot reserve ramoops 0x%pa+0x%zx\n", &addr, size);
++		return -EINVAL;
++	}
++	ace6_ramoops_addr = addr;
++	ace6_ramoops_size = size;
++	pr_info("ace6: ramoops override reserved 0x%pa+0x%zx\n", &addr, size);
++	return 0;
++}
++early_param("ace6_ramoops", ace6_ramoops_setup);
++
+ static int ramoops_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -763,6 +800,15 @@
+ 		err = ramoops_parse_dt(pdev, pdata);
+ 		if (err < 0)
+ 			goto fail_out;
++	}
++
++	if (ace6_ramoops_size) {
++		pr_info("ace6: ramoops override: 0x%lx@0x%llx (DT picked 0x%lx@0x%llx)\n",
++			(unsigned long)ace6_ramoops_size,
++			(unsigned long long)ace6_ramoops_addr,
++			pdata->mem_size, (unsigned long long)pdata->mem_address);
++		pdata->mem_address = ace6_ramoops_addr;
++		pdata->mem_size = ace6_ramoops_size;
+ 	}
+ 
+ 	/* Make sure we didn't get bogus platform data pointer. */

@@ -1,4 +1,4 @@
-﻿# 首次真机启动测试包（boot-only）
+# 首次真机启动测试包（boot-only）
 
 **状态**：这是第一次真机试启动用的测试镜像，不是可用系统。目前只编译通过了
 GKI 内核 + 5 个厂商模块（HBP 触摸栈 4 个、`ufcs_class.ko`）；显示、充电主模块
@@ -104,3 +104,28 @@ sync
 - 此前还拿到过一份约 249,840 字节的 `console-ramoops-0`，同样损坏，能辨认到
   约 11.5 秒处反复出现 `gdsc ... sync_state() pending due to ...`，无法确定
   更晚的失败点。
+
+### 跨内核读 ramoops：用 `ace6_ramoops` 把 7.3 的 pstore 固定到 6.6 的地址
+
+7.3 测试内核的 `console-ramoops` 是明文写入的（不压缩）；从 recovery 读出乱码的
+最大嫌疑是**6.6 recovery/stock 内核与 7.3 为动态 `ramoops_mem`（`alloc-ranges`，
+无固定 `reg`）选到了不同的物理地址**，于是 recovery 读的位置不是 7.3 写的位置。
+
+为此增加了调试用补丁 `patches/ace6/0005-ramoops-cmdline-override.patch`：
+cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `reserved-memory`
+之前用 `memblock_reserve()` 占住该区间，并让 ramoops 改用该区间；启动日志会打印
+`ace6: ramoops override: ... (DT picked ...)`。
+
+需要你做的（在 OrangeFox recovery 里，6.6 内核已启动时）：
+
+```sh
+# 任选其一，把输出发我
+dmesg | grep -i ramoops
+# 或（若 recovery 的 adb 可用）
+adb shell "dmesg | grep -i ramoops"
+```
+
+预期能看到类似 `ramoops: using 0x240000@0x....` 的一行，把 `0x....` 地址告诉我。
+我会把它加进测试镜像 cmdline（`ace6_ramoops=0x地址,0x240000`），重新出镜像后再测：
+7.3 启动被挂起后，用 recovery 读 `/sys/fs/pstore/console-ramoops-0` 就应与 7.3 写的一致。
+在拿到地址之前，这个补丁只是先随内核编译验证。

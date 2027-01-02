@@ -9,8 +9,8 @@ ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53284733295](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53284733295)
-- Artifact：`ace6-gki-7311-58`，解压后的
+- CI run：[53290459697](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53290459697)
+- Artifact：`ace6-gki-7311-59`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,387,648 字节、
@@ -120,7 +120,7 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 `ace6: ramoops override: ... (DT picked ...)`。
 
 已从 OrangeFox recovery 的 `dmesg | grep -i ramoops` 得到 6.6 用的地址：
-`0x240000@0x880000000`。因此 run 43 起（run 58 仍相同）的测试镜像 cmdline 已带上
+`0x240000@0x880000000`。因此 run 43 起（run 59 仍相同）的测试镜像 cmdline 已带上
 `ace6_ramoops=0x880000000,0x240000`。启动日志里应出现
 `ace6: ramoops override: 0x240000@0x880000000 (DT picked ...)`。
 
@@ -147,12 +147,12 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 - 在拿到可读日志前，7.3 测试内核的早期启动失败点仍未知；run 57 的测试 boot 镜像
   与 run 55 相同（cmdline 未变），仍等待 recovery 侧信息。
 
-### 真机反馈（run 55）与 run 58 三个诊断变体
+### 真机反馈（run 55）与 run 59 三个诊断变体
 
 - 用户实测 run 55：**没有自动重启、PC 完全认不到 USB 设备（无 ADB）、
   recovery 里 `/sys/fs/pstore/` 为空**。说明 7.3 停在很早的阶段，连 USB gadget
   都没起来，无法用 adb 抓日志；pstore 也未能在 recovery 看到。
-- run 58 的 artifact 额外提供两个测试镜像（与 `boot.img` 同一个 kernel Image，
+- run 59 的 artifact 额外提供两个测试镜像（与 `boot.img` 同一个 kernel Image，
   只改 cmdline）：
   - `boot-auto.img`：cmdline 为 `ace6_modload_tolerate=1 loglevel=7 panic=0
     ace6_hold_reboot=1`，**不带 `ace6_ramoops`**，让 7.3 使用 DT 动态选出的
@@ -163,7 +163,22 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   `/sys/fs/pstore/` 是否有文件（即使是乱码也把文件或大小告诉我）；若仍为空，
   再试 `boot-88000000.img`。每次只写 `boot_a`，先备份；回滚用备份的 `boot_a.img`。
 
-### 下一步真机测试（用 run 58 / artifact `ace6-gki-7311-58`）
+### 原厂 6.6 的 `qcom,ramoops` 路径核对与 run 59 安全校验
+
+- OnePlusOSS ace_6 的 6.6 内核中，`qcom,ramoops` 由
+  `drivers/soc/qcom/qcom_dynamic_ramoops.c` 的 `qcom_ramoops_probe` 处理：
+  它解析 `memory-region` 得到 `rmem->base/size`，读取 `mem-type=2`、
+  `console-size=0x40000`、`pmsg-size=0x200000`、`ecc-size`（未设置 => 0），
+  再创建一个 `"ramoops"` 平台设备，真正写 pstore 的仍是上游
+  `fs/pstore/ram.c`。6.6 与 7.3 的 `mem-type` 枚举一致（2 = MEM_TYPE_NORMAL），
+  ECC 均为 0；因此两边 pstore 的布局应兼容，空 pstore 不是格式差异导致。
+- run 59（commit `7376fb2`）给 `ace6_ramoops` 增加
+  `memblock_is_region_memory(addr, size)` 校验：若指定地址不在内存范围内，
+  打印错误并忽略覆盖，ramoops 回退到 DT 自选地址，避免把无效物理地址交给
+  ioremap/ramoops 导致更早失败。默认 cmdline 仍带 `ace6_ramoops=0x880000000,0x240000`；
+  另有 `boot-auto.img`（不带覆盖）与 `boot-88000000.img`。
+
+### 下一步真机测试（用 run 59 / artifact `ace6-gki-7311-59`）
 
 1. 刷入 `dist/ace6-boot-test/boot.img` 到 `boot_a`（只动 boot_a，先备份）。
 2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应

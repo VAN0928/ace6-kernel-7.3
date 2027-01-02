@@ -432,3 +432,20 @@
 - 真机方面：run 55 测试时 OrangeFox recovery 的 `/sys/fs/pstore/` 为空，尚未拿到
   7.3 可读日志；待确认 recovery dmesg 的 ramoops 地址到底是 `0x880000000` 还是
   `0x88000000`（后者少一个 0），以及 `/proc/iomem` 的 System RAM 范围。
+
+
+### run 59：ace6_ramoops 越界保护（run 53290459697 / artifact ace6-gki-7311-59）
+
+- 核对 OnePlusOSS ace_6 的 6.6 源码：`qcom,ramoops` 由
+  `drivers/soc/qcom/qcom_dynamic_ramoops.c` 处理（解析 `memory-region` 后创建
+  `"ramoops"` 平台设备），实际后端仍是 `fs/pstore/ram.c`；DT 无 `ecc-size`（ECC=0），
+  `mem-type=2` 在 6.6/7.3 枚举一致，因此格式应兼容。
+- `patches/ace6/0005-ramoops-cmdline-override.patch` 增加
+  `memblock_is_region_memory(addr, size)` 检查：若 `ace6_ramoops=` 指定的地址
+  不在内存范围，则打印错误并忽略覆盖，回退到 DT 自选地址，避免无效地址进入
+  ioremap/ramoops。
+- run 59（commit `7376fb2`）验证通过：5 个内核补丁全部应用、GKI 7.3.11 构建成功、
+  3 个测试 boot 镜像（boot.img / boot-auto.img / boot-88000000.img）生成、
+  18 个厂商模块（含 35 MB msm_drm.ko）仍全部编译并进入 MANIFEST。
+- 另：本机用原厂 vendor_boot 模板组装了实验性 7.3 vendor_boot（757 模块，其中
+  259 个为 7.3.11-ace6），详情见 docs/vendor-boot-packaging.md；未提交二进制、未真机测试。

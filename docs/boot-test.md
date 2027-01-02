@@ -249,6 +249,11 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
     调试通道；拿到日志后再决定是否移除或改成独立调试镜像。
   - 本机根目录提供 `capture-serial.ps1`：可 `-Port COMx -Seconds 30` 抓取到
     `ace6-serial.log`，或省略 `-Port` 自动等待新出现的 COM 口。
+  - 另核对 ACK `drivers/usb/dwc3/drd.c`：DT 有 `usb-role-switch` 且没有
+    `role-switch-default-mode` 时，`dwc3_setup_role_switch()` 默认把角色设为
+    `USB_DR_MODE_PERIPHERAL`、`PRTCAP_DEVICE`，并注册 UDC；所以即使外部 Type-C
+    role provider 没起来，DWC3 也应默认进入 peripheral 模式，g_serial 有机会
+    自动绑定并让 PC 看到 CDC ACM 串口。
 
 ### 下一步真机测试（用 run 64 / artifact `ace6-gki-7311-64`）
 

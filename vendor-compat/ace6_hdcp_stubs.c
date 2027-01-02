@@ -166,3 +166,58 @@ int oplus_ofp_video_mode_aod_handle(void *sde_encoder_virt)
 {
 	return 0;
 }
+
+/* ADFR / APUIR / trackpoint / OFP hooks living in oplus/SM8750 sources. */
+int oplus_adfr_sa_handle(void *sde_encoder_virt)
+{
+	return 0;
+}
+
+int oplus_adfr_high_precision_handle(void *sde_enc_v)
+{
+	return 0;
+}
+
+int oplus_adfr_idle_mode_handle(void *sde_encoder_virt, bool enter_idle)
+{
+	return 0;
+}
+
+int oplus_adfr_get_osync_window_min_fps(void *drm_connector)
+{
+	return 0;
+}
+
+int oplus_adfr_osync_threshold_lines_update(void *drm_connector,
+					    unsigned int *threshold_lines,
+					    unsigned int yres)
+{
+	return 0;
+}
+
+bool oplus_adfr_is_oa_use_fixed_te(void *sde_encoder_phys)
+{
+	return false;
+}
+
+int oplus_apuir_set_ds(void *sde_enc_v)
+{
+	return 0;
+}
+
+struct trackpoint;
+
+int trackpoint_report(struct trackpoint *tp)
+{
+	return 0;
+}
+
+int oplus_ofp_panel_hbm_status_update(void *sde_encoder_phys)
+{
+	return 0;
+}
+
+int oplus_ofp_notify_uiready(void *sde_encoder_phys)
+{
+	return 0;
+}

@@ -463,3 +463,30 @@
 - 另外确认 UFS ICE 已由 ACK 7.3 内建（`CONFIG_QCOM_INLINE_CRYPTO_ENGINE=y`，
   `ufs-qcom` 的 legacy `"ice"` reg 支持），不需要原厂 `qcom_ice.ko` /
   `ufshcd-crypto-qti.ko`。
+
+
+### run 62：GUNYAH_WATCHDOG + QCOM_IPCC + HWSPINLOCK_QCOM 内建
+
+- 真机反馈（run 60 `boot-auto.img`，cmdline 含 `ace6_hold_reboot=1`、无
+  `ace6_ramoops`）：设备出现深色纯绿色屏幕，**<10 秒自动重启**，PC 无任何 USB
+  设备；recovery 的 `/sys/fs/pstore/` 仍为空。自动重启不是
+  `kernel_restart()` 路径，怀疑为未被喂狗的 bootloader/Gunyah watchdog 复位。
+- 配置新增（run 62，commit `40fbbad`）：
+  - `CONFIG_QCOM_IPCC=y`（原厂第一阶段 `qcom-ipcc.ko`；ACK
+    `drivers/mailbox/qcom-ipcc.c`，DT `qcom,ipcc`）
+  - `CONFIG_HWSPINLOCK_QCOM=y`（原厂 `qcom_hwspinlock.ko`；ACK
+    `drivers/hwspinlock/qcom_hwspinlock.c`，DT `qcom,tcsr-mutex`）
+  - `CONFIG_GUNYAH_WATCHDOG=y`（原厂 `gh_virt_wdt.ko`；ACK
+    `drivers/watchdog/gunyah_wdt.c`。ACK `qcom_scm.c` 的
+    `qcom_scm_gunyah_wdt_init()` 在 Gunyah hypervisor 上、且 DT 没有
+    `qcom,kpss-wdt`/`arm,sbsa-gwdt` 时创建 `gunyah-wdt` 平台设备；
+    `gunyah_wdt_probe()` 会调用 `gunyah_wdt_stop()` 停掉 hypervisor watchdog，
+    可能避免 <10 秒复位。）
+- run 62（run `53297986342`，artifact `ace6-gki-7311-62`，101.9 MB）验证通过：
+  - 构建日志编出 `qcom-pdc.o`、`gunyah_wdt.o`、`qcom-ipcc.o`、`qcom_hwspinlock.o`；
+  - 5 个内核补丁应用、GKI 7.3.11 构建、3 个测试镜像（boot.img/boot-auto.img/
+    boot-88000000.img）生成；
+  - 18 个厂商模块（含 35 MB `msm_drm.ko`）及 vermagic 全部通过。
+- run 61（仅 IPCC/hwspinlock）因新推送触发并发取消，其改动已包含在 run 62 中。
+- 下一步真机测试：用 run 62 的 `boot-auto.img`（无 ramoops 覆盖）刷 boot_a，
+  观察是否还 <10 秒自动重启；若不再重启/能停住，再进 recovery 检查 pstore。

@@ -9,8 +9,8 @@ ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53293088130](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53293088130)
-- Artifact：`ace6-gki-7311-60`，解压后的
+- CI run：[53297986342](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53297986342)
+- Artifact：`ace6-gki-7311-62`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,387,648 字节、
@@ -120,7 +120,7 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 `ace6: ramoops override: ... (DT picked ...)`。
 
 已从 OrangeFox recovery 的 `dmesg | grep -i ramoops` 得到 6.6 用的地址：
-`0x240000@0x880000000`。因此 run 43 起（run 60 仍相同）的测试镜像 cmdline 已带上
+`0x240000@0x880000000`。因此 run 43 起（run 62 仍相同）的测试镜像 cmdline 已带上
 `ace6_ramoops=0x880000000,0x240000`。启动日志里应出现
 `ace6: ramoops override: 0x240000@0x880000000 (DT picked ...)`。
 
@@ -157,12 +157,12 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   同时请执行 `uname -r`，确认 OrangeFox recovery 当前运行的是 6.6 原厂内核
   还是 7.3 测试内核（这决定 `dmesg` 里 `ramoops: using ...` 是哪一个内核的地址）。
 
-### 真机反馈（run 55）与 run 60 三个诊断变体
+### 真机反馈（run 55）与 run 62 三个诊断变体
 
 - 用户实测 run 55：**没有自动重启、PC 完全认不到 USB 设备（无 ADB）、
   recovery 里 `/sys/fs/pstore/` 为空**。说明 7.3 停在很早的阶段，连 USB gadget
   都没起来，无法用 adb 抓日志；pstore 也未能在 recovery 看到。
-- run 60 的 artifact 额外提供两个测试镜像（与 `boot.img` 同一个 kernel Image，
+- run 62 的 artifact 额外提供两个测试镜像（与 `boot.img` 同一个 kernel Image，
   只改 cmdline）：
   - `boot-auto.img`：cmdline 为 `ace6_modload_tolerate=1 loglevel=7 panic=0
     ace6_hold_reboot=1`，**不带 `ace6_ramoops`**，让 7.3 使用 DT 动态选出的
@@ -173,7 +173,7 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   `/sys/fs/pstore/` 是否有文件（即使是乱码也把文件或大小告诉我）；若仍为空，
   再试 `boot-88000000.img`。每次只写 `boot_a`，先备份；回滚用备份的 `boot_a.img`。
 
-### 原厂 6.6 的 `qcom,ramoops` 路径核对与 run 60 安全校验
+### 原厂 6.6 的 `qcom,ramoops` 路径核对与 run 59 安全校验
 
 - OnePlusOSS ace_6 的 6.6 内核中，`qcom,ramoops` 由
   `drivers/soc/qcom/qcom_dynamic_ramoops.c` 的 `qcom_ramoops_probe` 处理：
@@ -182,13 +182,11 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   再创建一个 `"ramoops"` 平台设备，真正写 pstore 的仍是上游
   `fs/pstore/ram.c`。6.6 与 7.3 的 `mem-type` 枚举一致（2 = MEM_TYPE_NORMAL），
   ECC 均为 0；因此两边 pstore 的布局应兼容，空 pstore 不是格式差异导致。
-- run 60（commit `7376fb2`）给 `ace6_ramoops` 增加
+- run 59（commit `7376fb2`）给 `ace6_ramoops` 增加
   `memblock_is_region_memory(addr, size)` 校验：若指定地址不在内存范围内，
   打印错误并忽略覆盖，ramoops 回退到 DT 自选地址，避免把无效物理地址交给
   ioremap/ramoops 导致更早失败。默认 cmdline 仍带 `ace6_ramoops=0x880000000,0x240000`；
   另有 `boot-auto.img`（不带覆盖）与 `boot-88000000.img`。
-
-### 下一步真机测试（用 run 60 / artifact `ace6-gki-7311-60`）
 
 ### 2027-01-02 真机反馈（run 60 `boot-auto.img`）：纯绿色屏幕 + <10 秒自动重启
 
@@ -207,11 +205,17 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 - run 62（commit `40fbbad`）已启用 `CONFIG_GUNYAH_WATCHDOG=y` 并启动验证。
   如果自动重启确实来自 Gunyah watchdog，设备应不再在 <10 秒内复位，从而有机会
   进入 hold/抓取日志。
-- 另：run 61（commit `891a56d`）启用 `CONFIG_QCOM_IPCC=y` 与
+- run 61 因新推送触发并发取消，其 `CONFIG_QCOM_IPCC=y`、
   `CONFIG_HWSPINLOCK_QCOM=y`（对应原厂第一阶段 `qcom-ipcc.ko`、
-  `qcom_hwspinlock.ko`），结果待确认。
+  `qcom_hwspinlock.ko`）与 `CONFIG_GUNYAH_WATCHDOG=y` 一起在 run 62 验证：
+  run 62 构建日志确认编入 `qcom-pdc.o`、`gunyah_wdt.o`、`qcom-ipcc.o`、
+  `qcom_hwspinlock.o`，18 个厂商模块与 GKI/测试镜像全部通过。
 
-1. 刷入 `dist/ace6-boot-test/boot.img` 到 `boot_a`（只动 boot_a，先备份）。
+### 下一步真机测试（用 run 62 / artifact `ace6-gki-7311-62`）
+
+1. 先刷入 `dist/ace6-boot-test/boot-auto.img` 到 `boot_a`（只动 boot_a，先备份）；
+   这是不带 `ace6_ramoops` 覆盖的版本，且 run 62 已加入 Gunyah watchdog 驱动。
+   观察是否还会在 <10 秒内自动重启；若仍重启，再试 `boot.img` / `boot-88000000.img`。
 2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应
    仍无输出，ADB 仍可能没有。
 3. 强制重启进入 OrangeFox recovery，在终端复制：

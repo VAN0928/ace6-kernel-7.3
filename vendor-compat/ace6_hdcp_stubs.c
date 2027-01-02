@@ -94,16 +94,6 @@ unsigned int is_project(int project)
 	return 0;
 }
 
-int msm_ext_disp_register_intf(void *pdev, void *init_data)
-{
-	return -EOPNOTSUPP;
-}
-
-int msm_ext_disp_deregister_intf(void *pdev, void *init_data)
-{
-	return 0;
-}
-
 bool oplus_ofp_is_supported(void)
 {
 	return false;

@@ -510,8 +510,11 @@ for dp, _dn, fn in os.walk(root):
             wr(p, s)
 PY
 	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_drm_compat.h -I$ROOT/vendor-compat -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/qcom/opensource/securemsm-kernel -I$VENDOR/vendor/qcom/opensource/mm-drivers/msm_ext_display/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/sync_fence/include -I$DISP/oplus/SM8750 -I$DISP/oplus/SM8750/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$ROOT/src/vendor-panel-notifier/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/msm/synx -I$VENDOR/vendor/qcom/opensource/synx-kernel/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi/synx/media"
+	EXT_SYMS=""
+	[ -s "$EXTDISP/Module.symvers" ] && EXT_SYMS="$EXTDISP/Module.symvers"
 	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$DISP_CFLAGS" \
+		KBUILD_EXTRA_SYMBOLS="$EXT_SYMS" \
 		M="$DISP/msm" DISPLAY_ROOT="$DISP" CONFIG_ARCH_SUN=y \
 		KERNEL_SRC="$SRC" KERNEL_ROOT="$SRC" modules \
 		>"$DISP_LOG" 2>&1; then

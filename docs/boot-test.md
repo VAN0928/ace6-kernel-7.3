@@ -9,8 +9,8 @@ ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53300459232](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53300459232)
-- Artifact：`ace6-gki-7311-63`，解压后的
+- CI run：[53303377490](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53303377490)
+- Artifact：`ace6-gki-7311-64`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,391,744 字节、
@@ -231,22 +231,40 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   `pinctrl-spmi-gpio.o`、`pinctrl-spmi-mpp.o`、`qcom-cpufreq-hw.o`，且此前
   `qcom-pdc.o`、`gunyah_wdt.o`、`qcom-ipcc.o`、`qcom_hwspinlock.o` 仍在；
   GKI、3 个测试镜像、18 个厂商模块全部通过。
+- **run 64（commit `4ea6e1f`，run `53303377490`，artifact `ace6-gki-7311-64`，102,012,463 字节）：
+  USB 串口控制台调试通道**：
+  - 配置新增 `CONFIG_USB_G_SERIAL=y`、`CONFIG_U_SERIAL_CONSOLE=y`；
+  - ACK 的 `f_serial.c` 调用 `gserial_alloc_line()`；开启 `U_SERIAL_CONSOLE` 后，
+    `gserial_alloc_line()` 在分配 line 0 时调用 `gs_console_init()` 注册
+    `ttyGS0` 内核 console（`CONSOLE` 名为 `ttyGS`、index 0）；
+  - legacy `g_serial` 内建后 `gserial_init()` 会自动 `usb_composite_probe()`
+    绑定第一个 UDC，不需要 Android 用户态 configfs/ADB；
+  - 测试镜像 cmdline 追加 `console=ttyGS0`；
+  - 构建日志确认编出 `drivers/usb/gadget/legacy/serial.o`、
+    `drivers/usb/gadget/function/u_serial.o` 以及
+    `CONFIG_U_SERIAL_CONSOLE=y`、`CONFIG_USB_G_SERIAL=y` 均被保留。
+  - 如果 DWC3 UDC 能注册，PC 设备管理器会出现 `USB Serial Device (COMx)`，
+    用 115200 8N1 打开就能读取 7.3 的 dmesg，不依赖 pstore/ADB。注意：legacy
+    `g_serial` 会占用 UDC，可能阻止 Android configfs/adb gadget，当前只作为
+    调试通道；拿到日志后再决定是否移除或改成独立调试镜像。
+  - 本机根目录提供 `capture-serial.ps1`：可 `-Port COMx -Seconds 30` 抓取到
+    `ace6-serial.log`，或省略 `-Port` 自动等待新出现的 COM 口。
 
-### 下一步真机测试（用 run 63 / artifact `ace6-gki-7311-63`）
+### 下一步真机测试（用 run 64 / artifact `ace6-gki-7311-64`）
 
-1. 先刷入 `dist/ace6-boot-test/boot-auto.img` 到 `boot_a`（只动 boot_a，先备份）；
-   这是不带 `ace6_ramoops` 覆盖的版本，且 run 62 已加入 Gunyah watchdog 驱动。
-   观察是否还会在 <10 秒内自动重启；若仍重启，再试 `boot.img` / `boot-88000000.img`。
-2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应
-   仍无输出，ADB 仍可能没有。
-3. 强制重启进入 OrangeFox recovery，在终端复制：
-
+1. 在 PC 先运行工作区根目录的 `capture-serial.ps1`（可先拔掉手机 USB，再运行后再插上），
+   或打开设备管理器准备观察是否出现 `USB Serial Device (COMx)`。
+2. 备份并用 run 64 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
+3. 重启后观察：
+   - PC 是否出现新的 USB 串口/COM 口？若出现，用 115200 8N1 读取日志，并把
+     `ace6-serial.log` 发我。
+   - 是否还出现深绿色屏幕、是否还会 10 秒内自动重启？
+4. 若没有串口设备，仍按原流程进 OrangeFox recovery：
    ```sh
-   cp /sys/fs/pstore/console-ramoops-0 /sdcard/Download/ace6-7.3-console.log
-   cp /sys/fs/pstore/pmsg-ramoops-0 /sdcard/Download/ace6-7.3-pmsg.log
+   uname -r
+   mount -t pstore pstore /sys/fs/pstore 2>/dev/null
+   ls -la /sys/fs/pstore
+   dmesg | grep -i -E 'ramoops|pstore'
    ```
-
-   把 `ace6-7.3-console.log` 发我。由于 7.3 这次被强制固定在 6.6 的
-   `0x880000000`，内容应该不再是逐字节损坏的乱码；若仍是乱码或文件不存在，
-   把 recovery 的 `dmesg | grep -i ramoops` 和文件大小一起告诉我。
-4. 回滚：把备份的 `boot_a.img` 刷回 `boot_a`。
+   把输出或屏幕照片发我。
+5. 回滚：把备份的 `boot_a.img` 刷回 `boot_a`。

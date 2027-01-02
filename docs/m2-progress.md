@@ -523,3 +523,25 @@
 - 因此 PC 无 ADB/USB 反应不是缺 USB gadget 模块或 configfs 配置，更可能是早期
   启动/用户态未起来，或 USB 角色/PHY 由未移植的 vendor 模块（如 qcom USB
   role switch）处理；需 run 63 停住后再判断。
+
+
+### run 64：内建 legacy g_serial + ttyGS0 内核 console（USB 串口日志调试通道）
+
+- 目的：Android 的 ADB 依赖用户态通过 configfs 绑定 USB gadget；用户态没起来时 PC
+  完全看不到 USB 设备。内核内建 legacy `CONFIG_USB_G_SERIAL=y` 会自动绑定 UDC；
+  开启 `CONFIG_U_SERIAL_CONSOLE=y` 后，`gserial_alloc_line()`（由 `f_serial.c` 调用）
+  在分配 line 0 时执行 `gs_console_init()`，注册名为 `ttyGS`、index 0 的内核 console。
+  测试镜像 cmdline 追加 `console=ttyGS0`，即可把 7.3 的 printk 日志通过 USB CDC ACM
+  串口输出到 PC，不依赖 pstore/ADB/用户态。
+- 配置：`device/ace6/base.config` 新增 `CONFIG_USB_G_SERIAL=y`、
+  `CONFIG_U_SERIAL_CONSOLE=y`；`scripts/make_boot_test.sh` 的三个测试镜像 cmdline
+  均追加 `console=ttyGS0`。
+- run 64（commit `4ea6e1f`，run `53303377490`，artifact `ace6-gki-7311-64`，
+  102,012,463 字节）验证通过：构建日志确认 `CONFIG_USB_G_SERIAL=y`、
+  `CONFIG_U_SERIAL_CONSOLE=y` 被 olddefconfig 保留，并编出
+  `drivers/usb/gadget/legacy/serial.o`、`drivers/usb/gadget/function/u_serial.o`；
+  GKI、3 个测试镜像（含 `console=ttyGS0`）、18 个厂商模块全部通过。
+- 注意：legacy g_serial 会占用 UDC，可能阻止 Android 的 configfs/adb gadget 绑定，
+  当前仅作为调试通道；拿到日志后再决定移除或拆成独立调试镜像。
+- 本机根目录新增 `capture-serial.ps1`，可在 PC 上抓取 COM 口输出到
+  `ace6-serial.log`（`-Port COMx -Seconds 30`，或省略 `-Port` 等待新 COM 口）。

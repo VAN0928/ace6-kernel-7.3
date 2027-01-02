@@ -146,6 +146,16 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
     以 recovery 的 `dmesg` 原样输出为准。
 - 在拿到可读日志前，7.3 测试内核的早期启动失败点仍未知；run 57 的测试 boot 镜像
   与 run 55 相同（cmdline 未变），仍等待 recovery 侧信息。
+- **先排除 pstore 未挂载**：OrangeFox ramdisk 中的
+  `mount pstore pstore /sys/fs/pstore` 只出现在 `system/etc/init/hw/init.rc`，
+  recovery 自己的 init 不一定执行它。请在 recovery 终端手动执行：
+  ```sh
+  mount -t pstore pstore /sys/fs/pstore 2>/dev/null
+  ls -la /sys/fs/pstore
+  ```
+  如果挂载后出现 `console-ramoops-0`/`pmsg-ramoops-0`，说明之前只是没挂载。
+  同时请执行 `uname -r`，确认 OrangeFox recovery 当前运行的是 6.6 原厂内核
+  还是 7.3 测试内核（这决定 `dmesg` 里 `ramoops: using ...` 是哪一个内核的地址）。
 
 ### 真机反馈（run 55）与 run 59 三个诊断变体
 

@@ -57,11 +57,18 @@
   - `CONFIG_QCOM_SCM=y`、`CONFIG_QCOM_SMEM=y`、`CONFIG_QCOM_AOSS_QMP=y`、
     `CONFIG_QCOM_COMMAND_DB=y`、`CONFIG_QCOM_LLCC=y`、`CONFIG_QCOM_TSENS=y`；
   - `CONFIG_ARM_SMMU=y`、`CONFIG_QCOM_Q6V5_PAS=y`、`CONFIG_QCOM_MDT_LOADER=y`；
-  - `CONFIG_QRTR=y`、`CONFIG_RPMSG_QCOM_GLINK_SMEM=y`。
+   - `CONFIG_QRTR=y`、`CONFIG_RPMSG_QCOM_GLINK_SMEM=y`。
   因此原厂 `modules.load` 中的这些模块在 7.3 上不需要再加载同名 `.ko`。
+  - UFS 内联加密已确认内建：`CONFIG_SCSI_UFS_QCOM=y` 与
+    `CONFIG_SCSI_UFS_CRYPTO=y` 会 `select QCOM_INLINE_CRYPTO_ENGINE`，
+    实测构建配置里 `CONFIG_QCOM_INLINE_CRYPTO_ENGINE=y`；ACK 7.3 的
+    `drivers/soc/qcom/ice.c` 支持原厂 DT 的 legacy `"ice"` reg 资源，且
+    `drivers/ufs/host/ufs-qcom.c` 会调用 `ufs_qcom_ice_init()`。所以原厂
+    `qcom_ice.ko`、`ufshcd-crypto-qti.ko` 不需要移植（basic ICE/FBE 已覆盖；
+    原厂 `qcom,ice-use-hwkm`/`shared-ice-cfg` 的 HWKM 行为仍待真机验证）。
   仍需逐项核对哪些第一阶段模块既没有内建、也没有编出（例如
-  `phy-qcom-ufs-qmp-v4-sun`、`qcom-pdc`、`gdsc-regulator`、`crm-v2`、
-  `qcom_ice`、`gh_*`、`mem_buf*`、`icc-*` 等按配置核对）。
+  `phy-qcom-ufs-qmp-v4-sun`、`qcom-pdc`、`crm-v2`、`gh_*`、`mem_buf*`、
+  `qcom_iommu_util`、`iommu-logger`、`icc-*` 等按配置核对）。
 
 ## 为什么 `boot.img` 不能直接放厂商模块
 

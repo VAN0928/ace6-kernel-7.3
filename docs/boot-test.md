@@ -1,16 +1,17 @@
 # 首次真机启动测试包（boot-only）
 
 **状态**：这是真机试启动用的测试镜像，不是可用系统。目前只编译通过了
-GKI 内核 + 19 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依赖，加上
-  `msm_drm.ko` 35 MB、真实的 `msm_ext_display.ko` 235 KB；均只在 artifact 的
+GKI 内核 + 20 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依赖，加上
+  `msm_drm.ko` 35 MB、真实的 `msm_ext_display.ko` 235 KB、真实的 `sync_fence.ko`；
+  均只在 artifact 的
   `dist/vendor-probe/`，**未打进 boot 镜像**）。
   `msm_drm.ko` 为打通 7.3 编译/modpost 使用了大量探测桩（HDCP/OFP/ADFR/TEE/
   HW-fence 等私有接口不是真实实现），**不代表显示功能可用**。**大概率到不了 ColorOS**。它的目的是验证内核能否启动，并通过 ramoops/pstore、USB `ttyGS0` console 抓最早启动日志。
 
 ## 产物
 
-- CI run：[53308178261](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53308178261)
-- Artifact：`ace6-gki-7311-66`，解压后的
+- CI run：[53311999745](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53311999745)
+- Artifact：`ace6-gki-7311-68`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,391,744 字节、
@@ -274,12 +275,24 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   - MANIFEST 确认 `msm_drm.ko | ... | depends=msm_ext_display`，
     `msm_ext_display.ko | ... | depends=`；编译/modpost/vermagic 全部通过，
     厂商模块仍为 19 个。
+- **run 67/68：真实的 `sync_fence.ko`（mm-drivers）**：
+  - run 67 首次试编因 7.3 `dma_fence` API 变化失败：
+    `struct dma_fence` 不再有 `lock` 成员、`dma_fence_enable_sw_signaling()` 被移除；
+  - run 68 在探测构建的源码拷贝中适配：
+    - `dma_fence_array_create()` 去掉第 5 个 `signal_any` 参数；
+    - `fence->lock` → `dma_fence_spinlock(fence)`；
+    - `dma_fence_enable_sw_signaling()` → `dma_fence_enable_signaling()`；
+  - run 68（commit `6d5d169`，run `53311999745`，artifact `ace6-gki-7311-68`，
+    102,248,857 字节）通过，MANIFEST：
+    `sync_fence.ko | vermagic=7.3.11-ace6 SMP preempt mod_unload modversions aarch64 | depends=`；
+  - 厂商模块总数增至 20；目前尚未删除 `ace6_extra_stubs.c` 中的
+    `spec_sync_wait_bind_array` stub，也尚未让 msm_drm 依赖 sync_fence（下一步做）。
 
-### 下一步真机测试（用 run 66 / artifact `ace6-gki-7311-66`）
+### 下一步真机测试（用 run 68 / artifact `ace6-gki-7311-68`）
 
 1. 在 PC 先运行工作区根目录的 `capture-serial.ps1`（可先拔掉手机 USB，再运行后再插上），
    或打开设备管理器准备观察是否出现 `USB Serial Device (COMx)`。
-2. 备份并用 run 66 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
+2. 备份并用 run 68 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
 3. 重启后观察：
    - PC 是否出现新的 USB 串口/COM 口？若出现，用 115200 8N1 读取日志，并把
      `ace6-serial.log` 发我。

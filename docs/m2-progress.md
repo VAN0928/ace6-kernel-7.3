@@ -582,3 +582,23 @@
 - run 66 artifact `ace6-gki-7311-66`，102,120,591 字节；kernel 39,391,744 字节。
 - 现在真实模块替换 stub 的第一个接口（mm-drivers msm_ext_display）已完成；
   其余显示私有接口（ADFR/OFP/HDCP/HW-fence/synx 等）仍为探测桩。
+
+
+### run 67/68：真实 sync_fence.ko 编出（run 53311999745 / artifact ace6-gki-7311-68）
+
+- 源码：`vendor/qcom/opensource/mm-drivers/sync_fence`（`qcom_sync_file.c`，模块
+  `sync_fence.ko`，Kbuild 由 `CONFIG_QCOM_SPEC_SYNC` 控制）。
+- run 67 首次试编失败：
+  - `dma_fence_array_create()` 在 7.3 只有 4 个参数（去掉 signal_on_any）；
+  - `struct dma_fence` 不再有 `lock` 成员；
+  - `dma_fence_enable_sw_signaling()` 被移除。
+- run 68（commit `6d5d169`）在探测构建的源码拷贝中做 7.3 适配：
+  - `dma_fence_array_create()` 去掉第 5 个 `signal_any`；
+  - `fence->lock` → `dma_fence_spinlock(fence)`；
+  - `dma_fence_enable_sw_signaling()` → `dma_fence_enable_signaling()`。
+- run 68 验证通过：`probe: sync_fence build OK`，MANIFEST：
+  `sync_fence.ko | vermagic=7.3.11-ace6 SMP preempt mod_unload modversions aarch64 | depends=`；
+  GKI、3 个测试镜像、20 个厂商模块（含 `msm_drm.ko` / `msm_ext_display.ko`）全部通过；
+  artifact `ace6-gki-7311-68`，102,248,857 字节。
+- 尚未删除 `vendor-compat/ace6_extra_stubs.c` 中的 `spec_sync_wait_bind_array` stub，
+  也尚未让 msm_drm 依赖 `sync_fence.ko`（下一步可删除 stub 并加入 KBUILD_EXTRA_SYMBOLS）。

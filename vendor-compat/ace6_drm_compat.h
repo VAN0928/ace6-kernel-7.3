@@ -42,12 +42,17 @@
 #define drm_atomic_get_existing_bridge_state	drm_atomic_get_new_bridge_state
 
 /* 7.3 removed the legacy bus-level IOMMU check; SM8750 always has an IOMMU. */
-static inline bool ace6_iommu_present(struct bus_type *bus)
+static inline bool ace6_iommu_present(const struct bus_type *bus)
 {
 	return true;
 }
 #define iommu_present			ace6_iommu_present
 #define no_llseek			noop_llseek
+
+/* 7.3 removed pfn_t; the vendor pfn_t.h and its users still expect it. */
+typedef struct {
+	unsigned long val;
+} pfn_t;
 
 /*
  * drm_wait_one_vblank(dev, pipe) was replaced by

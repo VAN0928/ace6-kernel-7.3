@@ -207,6 +207,67 @@ for dp, _dn, fn in os.walk(root):
             mutex_hits += c
 print("probe: ->struct_mutex -> ->mode_config.mutex:", mutex_hits)
 
+# --- 7.3 API migrations that are mechanical / probe-only ------------------
+ns_hits = 0
+for dp, _dn, fn in os.walk(root):
+    for f in fn:
+        if not f.endswith((".c", ".h")):
+            continue
+        p = os.path.join(dp, f)
+        s = rd(p)
+        s2, n = re.subn(r"MODULE_IMPORT_NS\(\s*([A-Za-z_]\w*)\s*\)",
+                        r'MODULE_IMPORT_NS("\1")', s)
+        if n:
+            wr(p, s2)
+            ns_hits += n
+print("probe: MODULE_IMPORT_NS(token) -> quoted:", ns_hits)
+
+io = os.path.join(root, "sde_io_util.c")
+s = rd(io)
+s, n = re.subn(r"of_property_for_each_u32\(\s*([^,]+),\s*(\"[^\"]+\"),\s*"
+               r"prop,\s*cur,\s*val\s*\)",
+               r"of_property_for_each_u32(\1, \2, val)", s, flags=re.S)
+wr(io, s)
+print("probe: of_property_for_each_u32 5-arg -> 3-arg:", n)
+
+# msm_fb.c / msm_drv.h: 7.3 passes a struct drm_format_info * into
+# fb_create, drm_get_format_info() takes (dev, pixel_format, modifier), and
+# drm_helper_mode_fill_fb_struct() also takes the format info.
+fb = os.path.join(root, "msm_fb.c")
+s = rd(fb)
+s, n1 = re.subn(r"drm_get_format_info\(dev,\s*mode_cmd\)",
+                "drm_get_format_info(dev, mode_cmd->pixel_format, mode_cmd->modifier[0])",
+                s, flags=re.S)
+s, n2 = re.subn(r"drm_helper_mode_fill_fb_struct\(dev, fb, mode_cmd\);",
+                "drm_helper_mode_fill_fb_struct(dev, fb, info, mode_cmd);", s)
+s, n3 = re.subn(r"msm_framebuffer_create\(struct drm_device \*dev,\s*"
+                r"struct drm_file \*file, const struct drm_mode_fb_cmd2 \*mode_cmd\)",
+                "msm_framebuffer_create(struct drm_device *dev,\n\t\t"
+                "struct drm_file *file, const struct drm_format_info *fmt_info,\n\t\t"
+                "const struct drm_mode_fb_cmd2 *mode_cmd)", s)
+wr(fb, s)
+drvh = os.path.join(root, "msm_drv.h")
+s = rd(drvh)
+s, n4 = re.subn(r"msm_framebuffer_create\(struct drm_device \*dev,\s*"
+                r"struct drm_file \*file, const struct drm_mode_fb_cmd2 \*mode_cmd\);",
+                "msm_framebuffer_create(struct drm_device *dev,\n\t"
+                "struct drm_file *file, const struct drm_format_info *fmt_info,\n\t"
+                "const struct drm_mode_fb_cmd2 *mode_cmd);", s)
+wr(drvh, s)
+print("probe: msm_fb format-info migration counts:", n1, n2, n3, n4)
+
+drv = os.path.join(root, "msm_drv.c")
+s = rd(drv)
+s, n1 = re.subn(r"(?m)^[ \t]*\.lastclose[ \t]*=.*\n", "", s)
+s, n2 = re.subn(r"(?m)^[ \t]*\.date[ \t]*=.*\n", "", s)
+s, n3 = re.subn(r"(?m)^[ \t]*\.output_poll_changed[ \t]*=.*\n", "", s)
+s, n4 = re.subn(r"static int compare_name_mdp\(struct device \*dev, void \*data\)",
+                "static int compare_name_mdp(struct device *dev, const void *data)",
+                s)
+wr(drv, s)
+print("probe: msm_drv.c removed lastclose/date/output_poll_changed, const match:",
+      n1, n2, n3, n4)
+
 remove_done = []
 for dp, _dn, fn in os.walk(root):
     for f in fn:
@@ -219,7 +280,7 @@ for dp, _dn, fn in os.walk(root):
             continue
         changed = False
         for name in names:
-            m = re.search(r"(?m)^static[ \t]+int[ \t]+" + re.escape(name) +
+            m = re.search(r"(?m)^(?:static[ \t]+)?int[ \t]+" + re.escape(name) +
                           r"[ \t]*\([^)]*\)[ \t\r\n]*\{", s)
             if not m:
                 continue
@@ -238,7 +299,8 @@ for dp, _dn, fn in os.walk(root):
                 continue
             head = s[m.start():brace]
             body = s[brace:i + 1]
-            head = re.sub(r"^static[ \t]+int", "static void", head)
+            head = re.sub(r"^(static[ \t]+)?int",
+                          lambda mm: (mm.group(1) or "") + "void", head)
             body2 = re.sub(r"\breturn\s+[^;]+;", "return;", body)
             s = s[:m.start()] + head + body2 + s[i + 1:]
             changed = True
@@ -246,8 +308,25 @@ for dp, _dn, fn in os.walk(root):
         if changed:
             wr(p, s)
 print("probe: .remove functions converted to void:", ", ".join(remove_done))
+# Keep prototypes (e.g. dsi_display.h) in sync with non-static remove funcs.
+for dp, _dn, fn in os.walk(root):
+    for f in fn:
+        if not f.endswith((".c", ".h")):
+            continue
+        p = os.path.join(dp, f)
+        s = rd(p)
+        changed = False
+        for full in remove_done:
+            name = full.rsplit(":", 1)[1]
+            pat = r"(?m)^(extern[ \t]+)?int[ \t]+" + re.escape(name) + r"\("
+            s2 = re.sub(pat, lambda mm: (mm.group(1) or "") + "void " + name + "(", s)
+            if s2 != s:
+                s = s2
+                changed = True
+        if changed:
+            wr(p, s)
 PY
-	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_drm_compat.h -I$ROOT/vendor-compat -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/msm_ext_display/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/sync_fence/include -I$DISP/oplus/SM8750 -I$DISP/oplus/SM8750/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$ROOT/src/vendor-panel-notifier/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/msm/synx -I$VENDOR/vendor/qcom/opensource/synx-kernel/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi/synx/media"
+	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_drm_compat.h -I$ROOT/vendor-compat -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/qcom/opensource/securemsm-kernel -I$VENDOR/vendor/qcom/opensource/mm-drivers/msm_ext_display/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/sync_fence/include -I$DISP/oplus/SM8750 -I$DISP/oplus/SM8750/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$ROOT/src/vendor-panel-notifier/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/msm/synx -I$VENDOR/vendor/qcom/opensource/synx-kernel/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi/synx/media"
 	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$DISP_CFLAGS" \
 		M="$DISP/msm" DISPLAY_ROOT="$DISP" CONFIG_ARCH_SUN=y \

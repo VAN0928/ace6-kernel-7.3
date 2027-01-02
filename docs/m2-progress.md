@@ -372,3 +372,44 @@
 - run 48（commit `d52ecc0`）：探测脚本在生成的 Kbuild 拷贝中删除这两行
   `KBUILD_EXTRA_SYMBOLS`，并在失败日志里同时匹配大写 `ERROR:`，
   以便看到 modpost 的未解析符号列表。等待结果。
+
+### 显示驱动编译全通、modpost 迭代（run 49–54）
+
+- run 48 起 modpost 已能运行，唯一问题变成未解析符号（每轮 modpost 最多只报告 10 个）。
+- 探测桩文件 `vendor-compat/ace6_hdcp_stubs.c` 被复制到 `$DISP/msm/` 并加入
+  `msm_drm-y`（只在探测脚本中，不修改官方仓库源码）。目前包含：
+  - QSEECom/TEE backed HDCP 后端（`hdcp1_*` 7 个、`hdcp2_*` 8 个）；
+  - 官方仓库无公开 Kbuild 规则的 OnePlus display 功能符号：
+    `is_project`, `get_eng_version`, `oplus_display_ops`（用
+    `oplus_display_interface.h` 里的完整结构体定义）, `oplus_display_trace_enable`,
+    `oplus_ofp_*`（aod/hbm/lhbm/uiready 等钩子）, `oplus_adfr_*`,
+    `oplus_apuir_set_ds`, `trackpoint_report`, `msm_hw_fence_update_txq_error`,
+    `msm_ext_disp_register_intf/deregister_intf`, `spec_sync_wait_bind_array`,
+    `smmu_proxy_get_csf_version/switch_sid`, `qtee_shmbridge_is_enabled/allocate_shm`；
+  - 这些桩返回「功能未启用/不支持」的保守值，只是为了让 modpost 通过拿到
+    `msm_drm.ko` 做编译/模块元数据里程碑，**不等于对应功能可用**；
+  - 注册的真实符号：`qtee_shm` 原型来自 `linux/qtee_shmbridge.h`，
+    `get_eng_version` 为 `unsigned int`（来自 `oplus_project.h`，之前误写 int
+    导致 run 52 编译冲突），`oplus_display_ops` 使用 vendor 头里的完整结构体。
+- 各批 modpost 未解析符号（每批 10 个为 modpost 上限）：HDCP1 → HDCP2/`is_project`/
+  `msm_ext_disp_*`/`oplus_ofp_is_supported`/`spec_sync_wait_bind_array` →
+  `msm_hw_fence_update_txq_error`/`get_eng_version`/`oplus_display_ops`/`oplus_ofp_*` →
+  `oplus_adfr_*`/`oplus_apuir_set_ds`/`trackpoint_report`/`oplus_ofp_panel_hbm_status_update` →
+  `oplus_adfr_force_off_osync_mode` 等 + `smmu_proxy_*` + `qtee_shmbridge_*`。
+- run 55：探测脚本在失败时用 `llvm-nm -u msm_drm.o` 与 `$OUT/Module.symvers`
+  求差，写出 `dist/vendor-probe/display-unresolved.txt`，一次性得到全部未解析
+  非内核符号，便于后续批量处理（不用再每轮挤 10 个）。
+- 结论：显示驱动**所有编译单元保持全通过**，当前只差 modpost 未解析符号
+  （属于 OnePlus 私有 display 功能 / TEE / smmu-proxy / qtee 等未移植后端）；
+  仍未产出可加载的 `msm_drm.ko`，且当前探测桩只用于编译验证。
+
+
+### run 55：67 个未解析 vendor 符号（run 53276381453 / artifact ace6-gki-7311-55）
+
+- 显示编译单元全部通过（`LD [M] msm_drm.o` 成功），modpost 仍失败。
+- 新增 `llvm-nm -u msm_drm.o` 与 `$OUT/Module.symvers` 差分诊断，得到完整的 67 个未解析符号（写入 `dist/vendor-probe/display-unresolved.txt`）：
+  - OnePlus display 私有功能：`oplus_adfr_*`（约 25 个，包括 `oplus_adfr_init`、`oplus_adfr_parse_dtsi_config`、`oplus_adfr_register_test_te_irq`、`oplus_adfr_*_osync_*`、`oplus_adfr_log_level`、`oplus_adfr_display_id` 等）、`oplus_ofp_*`（约 15 个，包括 `oplus_ofp_init`、`oplus_ofp_parse_dtsi_config`、`oplus_ofp_lhbm_*`、`oplus_ofp_aod_*`、`oplus_ofp_*_property_update` 等）、`oplus_display_set_power`、`oplus_display_log_level/type`、`oplus_display_notify_tp_ops`、`oplus_enhance_mipi_strength`、`cmd_set_prop_map`、`cmd_set_state_map`、`g_oplus_send_fps_code`、`custom_fps_switch_send`、`get_main_display`、`qpnp_is_power_off_charging`、`bl_ic_ktz8868_*`（3 个背光 IC 接口）；
+  - MSM/mm-drivers 外部模块：`msm_hw_fence_register_error_cb`、`msm_gpio_get_pin_address`、`mem_buf_dma_buf_copy_vmperm`、`mmrm_client_*`（4 个）、`msm_fbdev_init/free`、`qcom_iommu_enable_s1_translation`、`qcom_iommu_sid_switch`、`spmi_pmic_arb_map_address`、`synx_create/enable_resources/import/initialize/recover/release/signal/uninitialize`（SynX 8 个接口）；
+  - TEE/securemsm：`qtee_shmbridge_free_shm`、`smmu_proxy_*` 等（部分已用桩补）。
+- 结论：显示驱动的编译层已经通关；要产出 `msm_drm.ko`，下一步要么为这 67 个符号补探测桩，要么把对应的 OnePlus display/ADFR/OFP 源码、mm-drivers（hw_fence/mmrm/sync_fence/mem_buf）、`synx-kernel`、securemsm 子模块真正编译进来并导出符号。后一条更接近实际可用的显示驱动。
+- run 55 的测试镜像仍是可刷的真机测试包（artifact `ace6-gki-7311-55`），cmdline 含 `ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`。

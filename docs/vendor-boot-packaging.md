@@ -66,8 +66,11 @@
     `drivers/ufs/host/ufs-qcom.c` 会调用 `ufs_qcom_ice_init()`。所以原厂
     `qcom_ice.ko`、`ufshcd-crypto-qti.ko` 不需要移植（basic ICE/FBE 已覆盖；
     原厂 `qcom,ice-use-hwkm`/`shared-ice-cfg` 的 HWKM 行为仍待真机验证）。
+  - PDC 已内建（run 60）：`CONFIG_QCOM_PDC=y`，构建出
+    `drivers/irqchip/qcom-pdc.o`；ACK 驱动匹配原厂 DT 的
+    `qcom,sun-pdc` / `qcom,pdc` 回退，原厂 `qcom-pdc.ko` 不需要再加载。
   仍需逐项核对哪些第一阶段模块既没有内建、也没有编出（例如
-  `phy-qcom-ufs-qmp-v4-sun`、`qcom-pdc`、`crm-v2`、`gh_*`、`mem_buf*`、
+  `phy-qcom-ufs-qmp-v4-sun`、`crm-v2`、`gh_*`、`mem_buf*`、
   `qcom_iommu_util`、`iommu-logger`、`icc-*` 等按配置核对）。
 
 ## 为什么 `boot.img` 不能直接放厂商模块

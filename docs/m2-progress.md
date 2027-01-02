@@ -449,3 +449,17 @@
   18 个厂商模块（含 35 MB msm_drm.ko）仍全部编译并进入 MANIFEST。
 - 另：本机用原厂 vendor_boot 模板组装了实验性 7.3 vendor_boot（757 模块，其中
   259 个为 7.3.11-ace6），详情见 docs/vendor-boot-packaging.md；未提交二进制、未真机测试。
+
+
+### run 60：内建 QCOM PDC（run 53293088130 / artifact ace6-gki-7311-60）
+
+- 原厂 `modules.load` 第一阶段需要 `qcom-pdc.ko`（原厂 DT：
+  `pdc: interrupt-controller@b220000`，`compatible = "qcom,sun-pdc", "qcom,pdc"`）。
+  ACK 7.3 有 `drivers/irqchip/qcom-pdc.c`，匹配 `"qcom,pdc"` 回退，但原配置未启用。
+- `device/ace6/base.config` 新增 `CONFIG_QCOM_PDC=y`；run 60 构建日志显示
+  `CC drivers/irqchip/qcom-pdc.o`，配置片段被 olddefconfig 保留。
+- run 60 验证：5 个内核补丁应用、GKI 7.3.11 构建、3 个测试镜像生成、
+  18 个厂商模块（含 `msm_drm.ko`）及 vermagic 全部通过。
+- 另外确认 UFS ICE 已由 ACK 7.3 内建（`CONFIG_QCOM_INLINE_CRYPTO_ENGINE=y`，
+  `ufs-qcom` 的 legacy `"ice"` reg 支持），不需要原厂 `qcom_ice.ko` /
+  `ufshcd-crypto-qti.ko`。

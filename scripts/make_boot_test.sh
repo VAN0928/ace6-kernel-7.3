@@ -10,7 +10,7 @@ IMG=${IMAGE:-$ROOT/dist/Image}
 TOOL=${MKBOOTIMG:-$ROOT/src/mkbootimg/mkbootimg.py}
 UNPACK=${UNPACK_BOOTIMG:-$ROOT/src/mkbootimg/unpack_bootimg.py}
 OUT=$ROOT/dist/ace6-boot-test
-CMDLINE=${CMDLINE:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000"}
+CMDLINE=${CMDLINE:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000 console=ttyGS0"}
 
 [ -f "$IMG" ] || { echo "make_boot_test: missing $IMG" >&2; exit 1; }
 [ -f "$TOOL" ] && [ -f "$UNPACK" ] || {
@@ -29,8 +29,8 @@ grep -qi 'ramdisk size: 0' "$OUT/header.txt" || { echo "make_boot_test: unexpect
 #  - boot-auto.img: no ace6_ramoops override (kernel uses the DT-picked region)
 #  - boot-88000000.img: alternate address with one fewer zero (2.1 GB), in
 #    case the recovery dmesg address was actually 0x88000000.
-CMDLINE_AUTO=${CMDLINE_AUTO:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1"}
-CMDLINE_88000000=${CMDLINE_88000000:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x88000000,0x240000"}
+CMDLINE_AUTO=${CMDLINE_AUTO:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 console=ttyGS0"}
+CMDLINE_88000000=${CMDLINE_88000000:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x88000000,0x240000 console=ttyGS0"}
 python3 "$TOOL" --header_version 4 --kernel "$IMG" --cmdline "$CMDLINE_AUTO" --output "$OUT/boot-auto.img"
 python3 "$UNPACK" --boot "$OUT/boot-auto.img" > "$OUT/header-auto.txt"
 python3 "$TOOL" --header_version 4 --kernel "$IMG" --cmdline "$CMDLINE_88000000" --output "$OUT/boot-88000000.img"

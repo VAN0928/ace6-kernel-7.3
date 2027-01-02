@@ -62,3 +62,57 @@ int hdcp2_close_stream(void *ctx, u32 stream_id)
 {
 	return -EOPNOTSUPP;
 }
+
+/* Remaining HDCP2 entry points used by the vendor display module. */
+void *hdcp2_init(u32 device_type)
+{
+	return NULL;
+}
+
+void hdcp2_deinit(void *ctx)
+{
+}
+
+int hdcp2_force_encryption(void *ctx, u32 enable)
+{
+	return -EOPNOTSUPP;
+}
+
+int hdcp2_app_comm(void *ctx, int cmd, void *app_data)
+{
+	return -EOPNOTSUPP;
+}
+
+/*
+ * Other out-of-tree OnePlus/Qualcomm interfaces the vendor display module
+ * references but which are not part of ACK 7.3.  Probe-only stubs.
+ */
+unsigned int is_project(int project)
+{
+	return 0;
+}
+
+int msm_ext_disp_register_intf(void *pdev, void *init_data)
+{
+	return -EOPNOTSUPP;
+}
+
+int msm_ext_disp_deregister_intf(void *pdev, void *init_data)
+{
+	return 0;
+}
+
+bool oplus_ofp_is_supported(void)
+{
+	return false;
+}
+
+bool oplus_ofp_need_pcc_change(void *s_crtc)
+{
+	return false;
+}
+
+int spec_sync_wait_bind_array(void *fence_array, u32 timeout_ms)
+{
+	return -EINVAL;
+}

@@ -127,6 +127,10 @@ if [ -d "$DISP/msm" ]; then
 	# The display Kbuild adds its own -Werror (CDEFINES); relax it for the
 	# probe in the fetched copy only so all real errors are visible.
 	sed -i 's/-Werror/-Wno-error/g' "$DISP/msm/Kbuild"
+	# Android GKI build leftovers: these point at $(OUT)/obj/... symvers files
+	# that do not exist in an out-of-tree probe. msm_drm.ko already links the
+	# hdcp/ objects into itself, so no external symvers are needed here.
+	sed -i '/KBUILD_EXTRA_SYMBOLS +=$(OUT)\/obj\/vendor\/qcom\/opensource\/display-drivers\//d' "$DISP/msm/Kbuild"
 	# 7.3: drm_atomic_state is no longer pulled in transitively.
 	sed -i 's|#include "msm_drv.h"|#include <drm/drm_atomic.h>\n#include "msm_drv.h"|' "$DISP/msm/msm_kms.h"
 	# 7.3: platform_driver.remove returns void.
@@ -472,7 +476,7 @@ PY
 	else
 		DISP_RC=1
 		echo "probe: display build FAILED; first errors:"
-		grep -nE 'error:|fatal error:|Error [0-9]|No rule|undefined' "$DISP_LOG" | head -40 || true
+		grep -nE 'error:|fatal error:|ERROR:|Error [0-9]|No rule|undefined' "$DISP_LOG" | head -40 || true
 	fi
 fi
 

@@ -115,6 +115,45 @@ if [ -d "$S3910" ]; then
 	fi
 fi
 
+# 4b) mm-drivers: msm_ext_display.ko (real module replacing msm_drm stubs later).
+MMDRV=$VENDOR/vendor/qcom/opensource/mm-drivers
+EXTDISP=$MMDRV/msm_ext_display
+EXTDISP_RC=0
+if [ -d "$EXTDISP/src" ]; then
+	echo "probe: building mm-drivers msm_ext_display module"
+	EXTDISP_LOG=$DEST/msm-ext-display-build.log
+	# 7.3: platform_driver.remove returns void.
+	python3 - "$EXTDISP/src/msm_ext_display.c" <<'PY'
+import re
+import sys
+
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+s = s.replace("static int msm_ext_disp_remove(struct platform_device *pdev)",
+              "static void msm_ext_disp_remove(struct platform_device *pdev)", 1)
+m = re.search(r"static void msm_ext_disp_remove\(struct platform_device \*pdev\)\n\{.*?\n\}\n",
+              s, re.S)
+if m:
+    body = m.group(0)
+    body = body.replace("\treturn ret;\n", "")
+    s = s[:m.start()] + body + s[m.end():]
+open(p, "w", encoding="utf-8").write(s)
+print("probe: msm_ext_display remove converted to void")
+PY
+	EXTDISP_CFLAGS="-Wno-error -I$EXTDISP/include"
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$EXTDISP_CFLAGS" \
+		M="$EXTDISP" MSM_EXT_DISPLAY_ROOT="$MMDRV" \
+		modules >"$EXTDISP_LOG" 2>&1; then
+		echo "probe: msm_ext_display build OK"
+		cp -v "$EXTDISP/msm_ext_display.ko" "$DEST/" || EXTDISP_RC=1
+	else
+		EXTDISP_RC=1
+		echo "probe: msm_ext_display build FAILED; first errors:"
+		grep -nE 'error:|fatal error:|ERROR:|Error [0-9]|No rule|undefined' "$EXTDISP_LOG" | head -30 || true
+	fi
+fi
+
 # 5) Display driver (OnePlusOSS display-drivers, msm_drm.ko) -- probe only.
 #    Needs DISPLAY_ROOT + CONFIG_ARCH_SUN=y so msm/Kbuild includes
 #    config/gki_sundisp.conf and gki_sundispconf.h; KERNEL_SRC/ROOT point at
@@ -625,4 +664,4 @@ if command -v modinfo >/dev/null 2>&1; then
 	[ "$bad" = 0 ] || PROV_RC=1
 fi
 ls -lh "$DEST"
-if [ "$S3910_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$PROV_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi
+if [ "$S3910_RC" != 0 ] || [ "$EXTDISP_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$PROV_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi

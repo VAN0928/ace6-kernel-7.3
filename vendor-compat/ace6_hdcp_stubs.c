@@ -13,6 +13,7 @@
 
 #include <linux/errno.h>
 #include <linux/types.h>
+#include "oplus_display_interface.h"
 
 void *hdcp1_init(void)
 {
@@ -115,4 +116,53 @@ bool oplus_ofp_need_pcc_change(void *s_crtc)
 int spec_sync_wait_bind_array(void *fence_array, u32 timeout_ms)
 {
 	return -EINVAL;
+}
+
+/* oplus display core globals normally built from oplus/SM8750/*.c */
+struct oplus_display_ops oplus_display_ops;
+unsigned int oplus_display_trace_enable;
+
+/* Engineering-mode version query (oplus project module) */
+int get_eng_version(void)
+{
+	return 0;
+}
+
+/* MSM hardware-fence helper (mm-drivers/hw_fence) */
+int msm_hw_fence_update_txq_error(void *client_handle, u64 handle, u32 error,
+				  u32 update_flags)
+{
+	return -EOPNOTSUPP;
+}
+
+/* On-screen-fingerprint display hooks (oplus onscreenfingerprint.c). */
+int oplus_ofp_lhbm_backlight_update(void *sde_encoder_virt, void *dsi_panel,
+				    unsigned int *bl_level)
+{
+	return 0;
+}
+
+int oplus_ofp_hbm_handle(void *sde_encoder_virt)
+{
+	return 0;
+}
+
+int oplus_ofp_lhbm_handle_kick(void *sde_encoder_virt)
+{
+	return 0;
+}
+
+int oplus_ofp_aod_off_backlight_recovery(void *sde_encoder_virt)
+{
+	return 0;
+}
+
+int oplus_ofp_ultra_low_power_aod_update(void *sde_encoder_virt)
+{
+	return 0;
+}
+
+int oplus_ofp_video_mode_aod_handle(void *sde_encoder_virt)
+{
+	return 0;
 }

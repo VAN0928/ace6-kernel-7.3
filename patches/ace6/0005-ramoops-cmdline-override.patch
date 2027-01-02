@@ -10,7 +10,7 @@ diff --git a/fs/pstore/ram.c b/fs/pstore/ram.c
  #include <linux/mm.h>
  
  #include "internal.h"
-@@ -737,6 +739,41 @@
+@@ -737,6 +739,46 @@
  	return 0;
  }
  
@@ -38,6 +38,11 @@ diff --git a/fs/pstore/ram.c b/fs/pstore/ram.c
 +	if (*end != '\0' || !addr || !size)
 +		return -EINVAL;
 +
++	if (!memblock_is_region_memory(addr, size)) {
++		pr_err("ace6: ramoops 0x%pa+0x%zx outside memory; ignoring override\n",
++		       &addr, size);
++		return -EINVAL;
++	}
 +	if (memblock_reserve(addr, size)) {
 +		pr_err("ace6: cannot reserve ramoops 0x%pa+0x%zx\n", &addr, size);
 +		return -EINVAL;
@@ -52,7 +57,7 @@ diff --git a/fs/pstore/ram.c b/fs/pstore/ram.c
  static int ramoops_probe(struct platform_device *pdev)
  {
  	struct device *dev = &pdev->dev;
-@@ -763,6 +800,15 @@
+@@ -763,6 +805,15 @@
  		err = ramoops_parse_dt(pdev, pdata);
  		if (err < 0)
  			goto fail_out;

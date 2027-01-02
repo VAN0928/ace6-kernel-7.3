@@ -190,6 +190,27 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 
 ### 下一步真机测试（用 run 60 / artifact `ace6-gki-7311-60`）
 
+### 2027-01-02 真机反馈（run 60 `boot-auto.img`）：纯绿色屏幕 + <10 秒自动重启
+
+- 用户刷 run 60 的 `boot-auto.img`（已核对 artifact 的 `header-auto.txt`：
+  cmdline 为 `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1`，
+  **不带 `ace6_ramoops`**）：设备屏幕出现**深色纯绿色界面**，**10 秒内自动重启**；
+  期间 PC 没有任何 USB 设备反应；之后在 recovery 看 `/sys/fs/pstore/` 仍为空。
+- 因为 cmdline 明确带 `ace6_hold_reboot=1`，这次自动重启**不是**
+  `kernel_restart()` 路径（那会被我们的补丁挂起），而更像 **watchdog/紧急复位**。
+  原厂第一阶段加载清单里有 `qcom_wdt_core.ko`、`qcom_enhance_watchdog.ko`、
+  `gh_virt_wdt.ko`，而 7.3 测试内核都没有加载对应 7.3 驱动。
+- ACK 7.3 的 `qcom_scm.c` 会根据 Gunyah watchdog SMCCC 服务创建 `gunyah-wdt`
+  平台设备；`drivers/watchdog/gunyah_wdt.c` 的 probe 会调用
+  `gunyah_wdt_stop()` 停掉 hypervisor watchdog。此前配置
+  `CONFIG_GUNYAH_WATCHDOG` 为未设置（`# CONFIG_GUNYAH_WATCHDOG is not set`）。
+- run 62（commit `40fbbad`）已启用 `CONFIG_GUNYAH_WATCHDOG=y` 并启动验证。
+  如果自动重启确实来自 Gunyah watchdog，设备应不再在 <10 秒内复位，从而有机会
+  进入 hold/抓取日志。
+- 另：run 61（commit `891a56d`）启用 `CONFIG_QCOM_IPCC=y` 与
+  `CONFIG_HWSPINLOCK_QCOM=y`（对应原厂第一阶段 `qcom-ipcc.ko`、
+  `qcom_hwspinlock.ko`），结果待确认。
+
 1. 刷入 `dist/ace6-boot-test/boot.img` 到 `boot_a`（只动 boot_a，先备份）。
 2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应
    仍无输出，ADB 仍可能没有。

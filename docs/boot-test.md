@@ -202,6 +202,12 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   平台设备；`drivers/watchdog/gunyah_wdt.c` 的 probe 会调用
   `gunyah_wdt_stop()` 停掉 hypervisor watchdog。此前配置
   `CONFIG_GUNYAH_WATCHDOG` 为未设置（`# CONFIG_GUNYAH_WATCHDOG is not set`）。
+- 另核对官方 sun DTSI：只有 `gh_watchdog: qcom,gh-watchdog` 节点，
+  `sun-pmic-overlay.dtsi` 中还有 `depends-on-supply = <&gh_watchdog>`，没有
+  `qcom,kpss-wdt` / `qcom,msm-watchdog` 节点。因此 ACK 的
+  `qcom_scm_gunyah_wdt_init()` 不会被 DT watchdog 判断挡住，Gunyah watchdog
+  是唯一 watchdog，`CONFIG_GUNYAH_WATCHDOG=y` 是对口的修复（不需要先试
+  `CONFIG_QCOM_WDT`）。
 - run 62（commit `40fbbad`）已启用 `CONFIG_GUNYAH_WATCHDOG=y` 并启动验证。
   如果自动重启确实来自 Gunyah watchdog，设备应不再在 <10 秒内复位，从而有机会
   进入 hold/抓取日志。

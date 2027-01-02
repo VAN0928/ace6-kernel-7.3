@@ -154,6 +154,40 @@ PY
 	fi
 fi
 
+# 4c) mm-drivers: sync_fence.ko (real CONFIG_QCOM_SPEC_SYNC provider).
+SYNC_DIR=$MMDRV/sync_fence
+SYNC_RC=0
+if [ -d "$SYNC_DIR/src" ]; then
+	echo "probe: building mm-drivers sync_fence module"
+	SYNC_LOG=$DEST/sync-fence-build.log
+	# 7.3: dma_fence_array_create() dropped the signal_on_any argument.
+	python3 - "$SYNC_DIR/src/qcom_sync_file.c" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old = ("dma_fence_array_create(f->num_fences, fences,\n"
+       "\t\t\t\tdma_fence_context_alloc(1), 0, signal_any);")
+new = ("dma_fence_array_create(f->num_fences, fences,\n"
+       "\t\t\t\tdma_fence_context_alloc(1), 0);")
+if old in s:
+    s = s.replace(old, new)
+open(p, "w", encoding="utf-8").write(s)
+print("probe: sync_fence dma_fence_array_create argument fix applied")
+PY
+	SYNC_CFLAGS="-Wno-error -I$SYNC_DIR/include -I$SYNC_DIR/include/uapi"
+	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
+		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$SYNC_CFLAGS" \
+		M="$SYNC_DIR" SYNC_FENCE_ROOT="$MMDRV/" CONFIG_QCOM_SPEC_SYNC=y \
+		modules >"$SYNC_LOG" 2>&1; then
+		echo "probe: sync_fence build OK"
+		cp -v "$SYNC_DIR/sync_fence.ko" "$DEST/" || SYNC_RC=1
+	else
+		SYNC_RC=1
+		echo "probe: sync_fence build FAILED; first errors:"
+		grep -nE 'error:|fatal error:|ERROR:|Error [0-9]|No rule|undefined' "$SYNC_LOG" | head -30 || true
+	fi
+fi
+
 # 5) Display driver (OnePlusOSS display-drivers, msm_drm.ko) -- probe only.
 #    Needs DISPLAY_ROOT + CONFIG_ARCH_SUN=y so msm/Kbuild includes
 #    config/gki_sundisp.conf and gki_sundispconf.h; KERNEL_SRC/ROOT point at
@@ -667,4 +701,4 @@ if command -v modinfo >/dev/null 2>&1; then
 	[ "$bad" = 0 ] || PROV_RC=1
 fi
 ls -lh "$DEST"
-if [ "$S3910_RC" != 0 ] || [ "$EXTDISP_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$PROV_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi
+if [ "$S3910_RC" != 0 ] || [ "$EXTDISP_RC" != 0 ] || [ "$SYNC_RC" != 0 ] || [ "$DISP_RC" != 0 ] || [ "$UFCS_RC" != 0 ] || [ "$PROV_RC" != 0 ] || [ "$CHG_RC" != 0 ]; then exit 1; fi

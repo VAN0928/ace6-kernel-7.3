@@ -131,7 +131,33 @@ if [ -d "$DISP/msm" ]; then
 	sed -i 's|#include "msm_drv.h"|#include <drm/drm_atomic.h>\n#include "msm_drv.h"|' "$DISP/msm/msm_kms.h"
 	# 7.3: platform_driver.remove returns void.
 	perl -0pi -e 's/static int msm_hdcp_remove\(struct platform_device \*pdev\)/static void msm_hdcp_remove(struct platform_device *pdev)/; s/\tif \(!hdcp\)\n\t\treturn -ENODEV;/\tif (!hdcp)\n\t\treturn;/; s/\n\treturn 0;\n\}\n\nstatic struct platform_driver msm_hdcp_driver/\n}\n\nstatic struct platform_driver msm_hdcp_driver/' "$DISP/hdcp/msm_hdcp.c"
-	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_drm_compat.h -I$ROOT/vendor-compat -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/msm_ext_display/include -I$DISP/oplus/SM8750/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$ROOT/src/vendor-panel-notifier/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/msm/synx -I$VENDOR/vendor/qcom/opensource/synx-kernel/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi/synx/media"
+	# 7.3 removed dma_fence_ops.fence_value_str / .timeline_value_str and
+	# drm_device.struct_mutex.  Temporary compile-probe edits in the fetched
+	# copy only: drop the removed fence callbacks (empty timeline string) and
+	# use drm_device.mode_config.mutex for the register-DMA locks.
+	python3 - "$DISP/msm/sde/sde_fence.c" "$DISP/msm/sde/sde_hw_reg_dma_v1.c" <<'PY'
+import re
+import sys
+
+fence, regdma = sys.argv[1], sys.argv[2]
+s = open(fence, encoding="utf-8").read()
+s = s.replace("\t.fence_value_str = sde_fence_value_str,\n", "")
+s = s.replace("\t.timeline_value_str = sde_fence_timeline_value_str,\n", "")
+s, n = re.subn(
+    r"if \(fence->ops->timeline_value_str\)\s*\n\s*fence->ops->timeline_value_str\(fence,\s*(?:timeline_str,\s*)?TIMELINE_VAL_LENGTH\);",
+    "timeline_str[0] = '\\0';",
+    s,
+)
+print("probe: sde_fence.c timeline_value_str sites patched:", n)
+open(fence, "w", encoding="utf-8").write(s)
+
+s = open(regdma, encoding="utf-8").read()
+n = s.count("->struct_mutex")
+s = s.replace("->struct_mutex", "->mode_config.mutex")
+print("probe: sde_hw_reg_dma_v1.c struct_mutex uses patched:", n)
+open(regdma, "w", encoding="utf-8").write(s)
+PY
+	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_drm_compat.h -I$ROOT/vendor-compat -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/msm_ext_display/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/sync_fence/include -I$DISP/oplus/SM8750 -I$DISP/oplus/SM8750/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$ROOT/src/vendor-panel-notifier/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/msm/synx -I$VENDOR/vendor/qcom/opensource/synx-kernel/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi/synx/media"
 	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$DISP_CFLAGS" \
 		M="$DISP/msm" DISPLAY_ROOT="$DISP" CONFIG_ARCH_SUN=y \

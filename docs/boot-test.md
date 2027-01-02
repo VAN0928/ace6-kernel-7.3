@@ -9,8 +9,8 @@ GKI 内核 + 19 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依
 
 ## 产物
 
-- CI run：[53305896056](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53305896056)
-- Artifact：`ace6-gki-7311-65`，解压后的
+- CI run：[53308178261](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53308178261)
+- Artifact：`ace6-gki-7311-66`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,391,744 字节、
@@ -261,16 +261,25 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
     `static void` 并去掉末尾 `return ret;`（7.3 的 `platform_driver.remove` 返回 void）；
   - 构建日志：`probe: msm_ext_display build OK`，MANIFEST：
     `msm_ext_display.ko | vermagic=7.3.11-ace6 SMP preempt mod_unload modversions aarch64 | depends=`
-  - 注意：`msm_drm.ko` 目前仍用内部 `ace6_extra_stubs.c` 的
-    `msm_ext_disp_register_intf`/`msm_ext_disp_deregister_intf` stub，尚未改成引用这个
-    真实模块（下一步可删掉对应 stub 并用 KBUILD_EXTRA_SYMBOLS 链接）。
+  - run 65 时 `msm_drm.ko` 仍用内部 `ace6_hdcp_stubs.c` 的
+    `msm_ext_disp_register_intf`/`msm_ext_disp_deregister_intf` stub；run 66 已删除
+    这两个 stub 并改为引用真实模块（见下）。
   - 厂商模块总数从 18 增至 19；GKI、3 个测试镜像、全部模块通过。
+- **run 66（commit `4cc429a`，run `53308178261`，artifact `ace6-gki-7311-66`，
+  102,120,591 字节）：msm_drm 接入真实 msm_ext_display**：
+  - 删除 `vendor-compat/ace6_hdcp_stubs.c` 中 `msm_ext_disp_register_intf`、
+    `msm_ext_disp_deregister_intf` stub；
+  - 显示探测通过 `KBUILD_EXTRA_SYMBOLS=$EXTDISP/Module.symvers` 链接真实
+    `msm_ext_display.ko` 导出符号；
+  - MANIFEST 确认 `msm_drm.ko | ... | depends=msm_ext_display`，
+    `msm_ext_display.ko | ... | depends=`；编译/modpost/vermagic 全部通过，
+    厂商模块仍为 19 个。
 
-### 下一步真机测试（用 run 65 / artifact `ace6-gki-7311-65`）
+### 下一步真机测试（用 run 66 / artifact `ace6-gki-7311-66`）
 
 1. 在 PC 先运行工作区根目录的 `capture-serial.ps1`（可先拔掉手机 USB，再运行后再插上），
    或打开设备管理器准备观察是否出现 `USB Serial Device (COMx)`。
-2. 备份并用 run 65 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
+2. 备份并用 run 66 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
 3. 重启后观察：
    - PC 是否出现新的 USB 串口/COM 口？若出现，用 115200 8N1 读取日志，并把
      `ace6-serial.log` 发我。

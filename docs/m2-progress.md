@@ -565,3 +565,20 @@
   让 msm_drm 通过 KBUILD_EXTRA_SYMBOLS 引用真实的 msm_ext_display.ko。
 - 真机仍卡在早期日志：run 64 内建 legacy g_serial + ttyGS0 console，预期
   PC 出现 USB CDC ACM COM 口以直接读取 7.3 日志；等待用户真机结果。
+
+
+### run 66：msm_drm 接入真实 msm_ext_display.ko（run 53308178261 / artifact ace6-gki-7311-66）
+
+- 删除 `vendor-compat/ace6_hdcp_stubs.c` 中的 `msm_ext_disp_register_intf` 与
+  `msm_ext_disp_deregister_intf` 两个 stub。
+- `scripts/build_vendor_probe.sh` 显示构建传递
+  `KBUILD_EXTRA_SYMBOLS=$EXTDISP/Module.symvers`，让 msm_drm 引用真实
+  `msm_ext_display.ko` 的导出符号。
+- run 66 验证通过：
+  - `probe: msm_ext_display build OK`、`probe: display build OK`；
+  - MANIFEST：`msm_drm.ko | vermagic=7.3.11-ace6 ... | depends=msm_ext_display`，
+    `msm_ext_display.ko | vermagic=7.3.11-ace6 ... | depends=`；
+  - GKI、3 个测试镜像、19 个厂商模块全部通过。
+- run 66 artifact `ace6-gki-7311-66`，102,120,591 字节；kernel 39,391,744 字节。
+- 现在真实模块替换 stub 的第一个接口（mm-drivers msm_ext_display）已完成；
+  其余显示私有接口（ADFR/OFP/HDCP/HW-fence/synx 等）仍为探测桩。

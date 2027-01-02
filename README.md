@@ -63,6 +63,9 @@
   `boot-88000000.img` 两个 ramoops 地址诊断变体）；补丁 `0003`/`0005` 负责
   `qcom,ramoops` 节点绑定与地址覆盖。
   **这不是可用系统**，刷机步骤、抓日志与回滚见 [docs/boot-test.md](docs/boot-test.md)。
+- GKI 机型的厂商模块不在 `boot.img`，而在 `vendor_boot`（第一阶段）与
+  `vendor_dlkm`（第二阶段）；原厂 `vendor_boot` 结构与后续 7.3 模块打包计划见
+  [docs/vendor-boot-packaging.md](docs/vendor-boot-packaging.md)。
 - M3：打包（AnyKernel3 / boot.img）与真机首启，pstore / dmesg 逐项排错。
 
 路线细节见 [docs/porting-plan.md](docs/porting-plan.md)。

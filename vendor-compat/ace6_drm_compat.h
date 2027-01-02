@@ -18,6 +18,7 @@
 #include <linux/fs.h>
 #include <linux/device.h>
 #include <drm/drm_atomic.h>
+#include <drm/drm_atomic_state_helper.h>
 #include <drm/drm_print.h>
 #include <drm/drm_fb_helper.h>
 #include <drm/drm_panel.h>
@@ -105,6 +106,25 @@ ace6_mipi_dsi_dcs_set_tear_off(struct mipi_dsi_device *dsi)
 	return 0;
 }
 #define mipi_dsi_dcs_set_tear_off	ace6_mipi_dsi_dcs_set_tear_off
+
+/* Vendor msm-kernel ICC power-state tags (not in the 7.3 dt-binding). */
+#ifndef QCOM_ICC_TAG_PWR_ST_0
+#define QCOM_ICC_TAG_PWR_ST_0		(1 << 0)
+#define QCOM_ICC_TAG_PWR_ST_1		(1 << 1)
+#define QCOM_ICC_TAG_PWR_ST_2		(1 << 2)
+#define QCOM_ICC_TAG_PWR_ST_3		(1 << 3)
+#define QCOM_ICC_TAG_PWR_ST_4		(1 << 4)
+#endif
+
+/*
+ * Vendor SCM extension used by sde_kms for secure-display memory protection.
+ * The 7.3 ACK has no implementation; probe-only stub returns -EOPNOTSUPP.
+ */
+static inline int qcom_scm_mem_protect_sd_ctrl(u32 devid, phys_addr_t mem_addr,
+					       u64 mem_size, u32 vmid)
+{
+	return -EOPNOTSUPP;
+}
 
 /*
  * Vendor (msm-kernel) clock and LLCC extensions that the 6.6 display driver

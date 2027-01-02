@@ -268,6 +268,137 @@ wr(drv, s)
 print("probe: msm_drv.c removed lastclose/date/output_poll_changed, const match:",
       n1, n2, n3, n4)
 
+# --- more mechanical 7.3 API migrations (probe-only source edits) --------
+p = os.path.join(root, "msm_cooling_device.c")
+s = rd(p)
+s, n = re.subn(
+    r"thermal_of_cooling_device_register\(\s*dev->of_node,\s*\n(\s*)\(char \*\)dev_name",
+    r"thermal_of_cooling_device_register(dev->of_node, 0,\n\1(char *)dev_name",
+    s)
+wr(p, s)
+print("probe: thermal_of_cooling_device_register got cdev_id=0:", n)
+
+p = os.path.join(root, "msm_drv.c")
+s = rd(p)
+s, n = re.subn(r"drm_fb_helper_restore_fbdev_mode_unlocked\(priv->fbdev\)",
+               "drm_fb_helper_restore_fbdev_mode_unlocked(priv->fbdev, false)", s)
+wr(p, s)
+print("probe: fb_helper_restore got force=false:", n)
+
+p = os.path.join(root, "sde", "sde_encoder_phys_wb.c")
+s = rd(p)
+s, n = re.subn(r"drm_get_format_info\(dev,\s*&mode_cmd\)",
+               "drm_get_format_info(dev, mode_cmd.pixel_format, "
+               "mode_cmd.modifier[0])", s)
+wr(p, s)
+print("probe: sde_encoder_phys_wb drm_get_format_info 3-arg:", n)
+
+p = os.path.join(root, "msm_gem.c")
+s = rd(p)
+s, n = re.subn(r"vmf_insert_mixed\(vma,\s*vmf->address,\s*"
+               r"__pfn_to_pfn_t\(pfn,\s*PFN_DEV\)\)",
+               "vmf_insert_mixed(vma, vmf->address, pfn)", s)
+wr(p, s)
+print("probe: msm_gem vmf_insert_mixed takes unsigned long pfn:", n)
+
+p = os.path.join(root, "sde", "sde_fence.c")
+s = rd(p)
+s, n = re.subn(r"dma_fence_array_create\(fence_list_index,\s*fence_list,\s*"
+               r"data->dma_context,\s*seqno,\s*0\)",
+               "dma_fence_array_create(fence_list_index, fence_list,\n"
+               "\t\t\t\tdata->dma_context, seqno)", s)
+wr(p, s)
+print("probe: dma_fence_array_create dropped last arg:", n)
+
+p = os.path.join(root, "sde", "sde_connector.c")
+s = rd(p)
+s, n = re.subn(r"sde_connector_mode_valid\(struct drm_connector \*connector,\s*"
+               r"struct drm_display_mode \*mode\)",
+               "sde_connector_mode_valid(struct drm_connector *connector,\n"
+               "\t\tconst struct drm_display_mode *mode)", s)
+wr(p, s)
+print("probe: sde_connector_mode_valid const mode:", n)
+
+# 7.3 dropped the legacy drm_bridge_funcs.pre_enable/enable/disable/post_disable
+# hooks; the atomic_* variants get the atomic state passed in.  Add the state
+# parameter to the vendor callbacks and rename the field designators.
+for rel in ("dp/dp_drm.c", "dp/dp_mst_drm.c", "dsi/dsi_drm.c"):
+    p = os.path.join(root, rel)
+    s = rd(p)
+    funcs = set()
+
+    def rename_ops(m):
+        head, body, tail = m.group(1), m.group(2), m.group(3)
+        nb = body
+        for field in ("pre_enable", "enable", "disable", "post_disable",
+                      "attach"):
+            mm = re.search(r"\." + field + r"\s*=\s*([A-Za-z_]\w*)", nb)
+            if mm:
+                funcs.add((field, mm.group(1)))
+        for field in ("pre_enable", "enable", "disable", "post_disable"):
+            nb = re.sub(r"\." + field + r"\b", ".atomic_" + field, nb)
+        return head + nb + tail
+
+    s = re.sub(r"(struct\s+drm_bridge_funcs\s+\w+\s*=\s*\{)(.*?)(\n\};)",
+               rename_ops, s, flags=re.S)
+    for field, name in sorted(funcs):
+        if field == "attach":
+            pat = (r"(static\s+int\s+" + re.escape(name) +
+                   r"\s*\(\s*struct\s+drm_bridge\s*\*\s*\w+\s*,\s*)"
+                   r"(enum\s+drm_bridge_attach_flags\s+\w+\s*\))")
+            s, n = re.subn(pat, r"\1struct drm_encoder *encoder, \2", s)
+        else:
+            pat = (r"(static\s+void\s+" + re.escape(name) +
+                   r"\s*\(\s*struct\s+drm_bridge\s*\*\s*\w+\s*)(\))")
+            s, n = re.subn(pat, r"\1, struct drm_atomic_commit *state\2", s)
+        print("probe: bridge", rel, field, name, "patched:", n)
+    wr(p, s)
+
+# dp_mst_drm.c: 7.3 private objects allocate their state through
+# atomic_create_state(), and drm_dp_add_payload_part2() lost its state arg.
+p = os.path.join(root, "dp", "dp_mst_drm.c")
+s = rd(p)
+create_fn = (
+    "static struct drm_private_state *\n"
+    "dp_mst_create_bridge_state(struct drm_private_obj *obj)\n"
+    "{\n"
+    "\tstruct dp_mst_bridge_state *state;\n\n"
+    "\tstate = kzalloc(sizeof(*state), GFP_KERNEL);\n"
+    "\tif (!state)\n"
+    "\t\treturn ERR_PTR(-ENOMEM);\n\n"
+    "\t__drm_atomic_helper_private_obj_create_state(obj, &state->base);\n\n"
+    "\treturn &state->base;\n"
+    "}\n\n"
+)
+anchor = ("static const struct drm_private_state_funcs "
+          "dp_mst_bridge_state_funcs = {")
+if anchor in s and "dp_mst_create_bridge_state" not in s:
+    s = s.replace(anchor, create_fn + anchor, 1)
+s = s.replace(
+    "\t.atomic_duplicate_state = dp_mst_duplicate_bridge_state,",
+    "\t.atomic_create_state = dp_mst_create_bridge_state,\n"
+    "\t.atomic_duplicate_state = dp_mst_duplicate_bridge_state,", 1)
+s, n = re.subn(r"&state->base,\s*\n\s*&dp_mst_bridge_state_funcs",
+               "&dp_mst_bridge_state_funcs", s)
+print("probe: dp_mst private state create callback + init arg:", n)
+
+payload_wrapper = (
+    "static int dp_mst_add_payload_part2(struct drm_dp_mst_topology_mgr *mgr,\n"
+    "\t\t\t\t    struct drm_atomic_commit *state,\n"
+    "\t\t\t\t    struct drm_dp_mst_atomic_payload *payload)\n"
+    "{\n"
+    "\treturn drm_dp_add_payload_part2(mgr, payload);\n"
+    "}\n\n"
+)
+anchor = ("static const struct dp_drm_mst_fw_helper_ops "
+          "drm_dp_mst_fw_helper_ops = {")
+if anchor in s and "dp_mst_add_payload_part2" not in s:
+    s = s.replace(anchor, payload_wrapper + anchor, 1)
+s, n = re.subn(r"\.update_payload_part2\s*=\s*drm_dp_add_payload_part2\b",
+               ".update_payload_part2      = dp_mst_add_payload_part2", s)
+print("probe: dp_mst update_payload_part2 wrapper:", n)
+wr(p, s)
+
 remove_done = []
 for dp, _dn, fn in os.walk(root):
     for f in fn:

@@ -82,8 +82,7 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/linux/qtee_shmbridge.h \
 		include/linux/soc/qcom/spmi-pmic-arb.h \
 		include/linux/pinctrl/qcom-pinctrl.h \
-		include/soc/oplus/system/oplus_mm_kevent_fb.h \
-		include/soc/oplus/oplus_mm_kevent_fb.h \
+		include/linux/qti-smmu-proxy-callbacks.h \
 		include/linux/pfn_t.h \
 		include/linux/mem-buf.h \
 		include/uapi/linux/mem-buf.h \
@@ -118,6 +117,11 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 	   "$MSM_INC/include/soc/oplus/device_info.h"
 	cp "$MODS/vendor/qcom/opensource/display-drivers/oplus/common/trackpoint/oplus_trackpoint_report.h" \
 	   "$MSM_INC/include/soc/oplus/oplus_trackpoint_report.h"
+	mkdir -p "$MSM_INC/include/soc/oplus/system"
+	cp "$MODS/vendor/oplus/kernel/multimedia/feedback/common/oplus_mm_kevent_fb.h" \
+	   "$MSM_INC/include/soc/oplus/system/oplus_mm_kevent_fb.h"
+	cp "$MODS/vendor/oplus/kernel/multimedia/feedback/common/oplus_mm_kevent_fb.h" \
+	   "$MSM_INC/include/soc/oplus/oplus_mm_kevent_fb.h"
 	echo "installed real oplus boot/device_info headers -> $MSM_INC"
 else
 	echo "vendor sources skipped (FETCH_VENDOR=1 fetches OnePlusOSS ace_6 modules/common/msm)"

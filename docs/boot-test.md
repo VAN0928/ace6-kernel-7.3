@@ -135,8 +135,14 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
     需要改成准确地址后重出镜像；
   - OrangeFox 启动时可能已经读取/移走了 `console-ramoops-0`，需要到 `/tmp`、
     `/sdcard` 搜索 `*ramoops*`/`*pstore*`，并用 `ls -la /sys/fs/pstore` 确认；
+    已解包本机 OrangeFox ramdisk 检查：其 `system/etc/init/hw/init.rc` 在 `on fs`
+    会执行 `mount pstore pstore /sys/fs/pstore`，没有发现 recovery 脚本读取或清理
+    pstore；因此空目录更可能是 7.3 没有在 recovery 读取的地址写入有效记录，
+    或 pstore 未挂载（需在 recovery 里 `mount | grep pstore` 确认）；
   - 也可能是 7.3 的 `ramoops_probe` 因地址无效或资源冲突失败，需要 recovery 的
-    `dmesg | grep -i -E 'ramoops|pstore'` 与 `/proc/iomem` 的 System RAM 范围。
+    `dmesg | grep -i -E 'ramoops|pstore'` 与 `/proc/iomem` 的 System RAM 范围；
+    `0x880000000` 也可能是有效地址（部分 64 位平台存在 32GB 以上的高内存区），
+    以 recovery 的 `dmesg` 原样输出为准。
 - 在拿到可读日志前，7.3 测试内核的早期启动失败点仍未知；run 57 的测试 boot 镜像
   与 run 55 相同（cmdline 未变），仍等待 recovery 侧信息。
 

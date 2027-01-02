@@ -213,6 +213,10 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   `qcom,tcsr-mutex`；**没有** `qcom,kpss-wdt`、`qcom,msm-watchdog`；DTB 的
   `bootargs` 里也没有 `panic=`，不会覆盖 cmdline 的 `panic=0`。因此 ramoops
   节点确实存在，且 Gunyah watchdog 是唯一 watchdog。
+- 进一步扫描 DTB 中所有含 `wdt`/`watchdog` 的字符串：只有
+  `/hypervisor/qcom,gh-watchdog`，没有 `apss-wdt`/`kpss-wdt`/`msm-watchdog`；
+  run 63 构建日志也确认 `qcom_scm.o`、`qcom_scm-smc.o`、`gunyah_wdt.o` 均编入
+  Image。静态证据一致指向 Gunyah watchdog 是唯一 watchdog。
 - run 62（commit `40fbbad`）已启用 `CONFIG_GUNYAH_WATCHDOG=y` 并启动验证。
   如果自动重启确实来自 Gunyah watchdog，设备应不再在 <10 秒内复位，从而有机会
   进入 hold/抓取日志。

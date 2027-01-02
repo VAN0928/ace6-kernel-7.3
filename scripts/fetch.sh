@@ -77,6 +77,7 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/linux/soc/qcom/altmode-glink.h \
 		include/linux/soc/qcom/wcd939x-i2c.h \
 		include/linux/qcom-iommu-util.h \
+		include/linux/ipc_logging.h \
 		include/soc/qcom/crm.h \
 		include/soc/qcom/of_common.h \
 		include/soc/qcom/secure_buffer.h \

@@ -259,3 +259,14 @@
 - OnePlusOSS `android_kernel_oneplus_sm8750`
   （`oneplus/sm8750_b_16.0.0_ace_6`，`affd9c73e846c6a0e4c8d564f5baedd448a65570`）。
 - 一加 13 的 `scripts/build_vendor_7311.sh` 与 `scripts/stage_*_7311.sh`。
+
+### ramoops 跨内核读取调试参数（run 53243939919 / artifact ace6-gki-7311-40）
+
+- 新增 `patches/ace6/0005-ramoops-cmdline-override.patch`：cmdline
+  `ace6_ramoops=<物理地址>,<大小>`，通过 `early_param` 在 arm64 扫描
+  `reserved-memory` 前 `memblock_reserve()` 该区间，并让 ramoops 使用它；
+  用于把 7.3 的 pstore 固定到 stock 6.6 / recovery 选中的同一物理窗口，
+  解决从 recovery 读 7.3 `console-ramoops` 得到乱码的地址不一致嫌疑。
+- run 40 验证：5 个补丁全部应用，GKI 7.3.11 与测试镜像重新生成，17 个厂商
+  模块仍编译通过（artifact `ace6-gki-7311-40`）。该参数默认不在 cmdline 里，
+  需要先从 recovery 的 `dmesg | grep -i ramoops` 得到 6.6 选用的地址后再设置。

@@ -270,3 +270,38 @@
 - run 40 验证：5 个补丁全部应用，GKI 7.3.11 与测试镜像重新生成，17 个厂商
   模块仍编译通过（artifact `ace6-gki-7311-40`）。该参数默认不在 cmdline 里，
   需要先从 recovery 的 `dmesg | grep -i ramoops` 得到 6.6 选用的地址后再设置。
+
+### 显示兼容层第一批（run 53246958121 / artifact ace6-gki-7311-41）
+
+- 原因别：run 39 的 342 条编译错误中约 250 条只是厂商显示代码没有间接包含
+  `<drm/drm_print.h>`（`DRM_DEV_ERROR`、`DRM_ERROR`、`DRM_WARN` 等宏在 7.3
+  的 `drm_print.h` 里仍然存在），另外 `vzalloc/vfree` 缺 `<linux/vmalloc.h>`、
+  `irq_domain_add_linear` 缺 `<linux/irqdomain.h>`。
+- 本轮落地（`vendor-compat/ace6_drm_compat.h` + `scripts/build_vendor_probe.sh`）：
+  - 显示兼容头加入 `drm_print.h`、`vmalloc.h`、`irqdomain.h`；
+  - 新增官方 vendor 头拷贝：`linux/qcom-dma-mapping.h`、`linux/qtee_shmbridge.h`、
+    `linux/soc/qcom/spmi-pmic-arb.h`；include 路径补
+    `mm-drivers/sync_fence/include`（`qcom_sync_file.h`）与 `oplus/SM8750`；
+  - 7.3 已没有的 vendor API 兼容桩：`qcom_clk_set_flags`、
+    `qcom_clk_crmb_set_rate`、`llcc_configure_staling_mode`、
+    `llcc_notif_staling_inc_counter` 与 `struct llcc_staling_mode_params`；
+  - 临时源码修补（仅探测用）：`sde_fence.c` 删除 7.3 已移除的
+    `dma_fence_ops.fence_value_str/.timeline_value_str` 设计器并把 timeline 串置空；
+    `sde_hw_reg_dma_v1.c` 的 `->struct_mutex` 改用 `->mode_config.mutex`。
+- 结果：显示编译错误行 **342 → 101**（run 41 的 `display-build.log`），其余 17 个
+  厂商模块、GKI 7.3.11、测试镜像仍全部通过。但显示仍**未**编出 `.ko`。
+- 剩余 101 条的主要类别（下一批要做）：
+  - `sde_trace.h` 19 条：7.3 tracepoint `__assign_str(dst)` 改为单参数；
+  - `msm_drv.c` 16 条：`drm_driver`/`drm_mode_config_funcs` 字段移除或签名变化
+    （`lastclose`、`date`、`output_poll_changed`、`fb_create` 多 `format_info`）、
+    `iommu_present`、`struct_mutex` 等；
+  - `clk_ops.round_rate` 移除 12 条（dp/dsi pll 3nm/4nm/5nm）；
+  - 3 处 `platform_driver.remove` 仍返回 int（dp_display、dp_pll，以及 sde 内）；
+  - `drm_bridge_funcs`：`attach` 多 encoder 参数、`pre_enable/enable/disable/
+    post_disable` 被 7.3 移除（dp_drm、dp_mst_drm、dsi_drm 共 3 个文件）；
+  - DRM atomic 改名：`drm_atomic_state_init/default_clear/default_release` →
+    `drm_atomic_commit_*`、`drm_atomic_get_existing_plane_state` →
+    `drm_atomic_get_new_plane_state`；
+  - `drm_panel_init` 改为 devm 分配路径、`mipi_dsi_dcs_set_tear_off` 只有 `_multi`
+    版本、`drm_wait_one_vblank`→`drm_crtc_wait_one_vblank`、`irq_domain_add_linear`
+    移除、`drm_dp_mst` 回调签名变化、`drm_atomic_private_obj_init` 去掉 state 参数。

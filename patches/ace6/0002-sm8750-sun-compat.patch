@@ -257,7 +257,15 @@ diff --git a/drivers/usb/dwc3/dwc3-qcom-legacy.c b/drivers/usb/dwc3/dwc3-qcom-le
  	}
  
  	max_speed = usb_get_maximum_speed(&qcom->dwc3->dev);
-@@ -915,6 +947,7 @@
+@@ -283,7 +315,6 @@
+ 
+ put_path_apps:
+ 	icc_put(qcom->icc_path_apps);
+-put_path_ddr:
+ 	icc_put(qcom->icc_path_ddr);
+ 	return ret;
+ }
+@@ -915,6 +946,7 @@
  
  static const struct of_device_id dwc3_qcom_of_match[] = {
  	{ .compatible = "qcom,dwc3" },

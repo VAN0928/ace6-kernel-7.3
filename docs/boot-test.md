@@ -1,17 +1,18 @@
-﻿# 首次真机启动测试包（boot-only）
+# 首次真机启动测试包（boot-only）
 
-**状态**：这是第一次真机试启动用的测试镜像，不是可用系统。目前只编译通过了
-GKI 内核 + 5 个厂商模块（HBP 触摸栈 4 个、`ufcs_class.ko`）；显示、充电主模块
-等大量驱动还没有，**大概率到不了 ColorOS**。它的目的是验证内核能否启动以及
+**状态**：这是真机试启动用的测试镜像，不是可用系统。目前只编译通过了
+GKI 内核 + 17 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依赖，均只在
+artifact 的 `dist/vendor-probe/`，**未打进 boot 镜像**）；显示驱动还没编过，
+**大概率到不了 ColorOS**。它的目的是验证内核能否启动以及
 ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53243939919](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53243939919)
-- Artifact：`ace6-gki-7311-40`，解压后的
+- CI run：[53251615102](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53251615102)
+- Artifact：`ace6-gki-7311-43`，解压后的
   `dist/ace6-boot-test/boot.img` 与 `SHA256SUMS`、`header.txt`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,248,384 字节、
-  ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1`、
+  ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`、
   boot signature size 0。与原厂 `boot_a` 一样是 header v4、无 ramdisk、
   无签名。
 - 内核 `Image` 含：ACK 7.3.6 + Linux v7.3.11、Ace 6 base.config、
@@ -116,16 +117,26 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 之前用 `memblock_reserve()` 占住该区间，并让 ramoops 改用该区间；启动日志会打印
 `ace6: ramoops override: ... (DT picked ...)`。
 
-需要你做的（在 OrangeFox recovery 里，6.6 内核已启动时）：
+已从 OrangeFox recovery 的 `dmesg | grep -i ramoops` 得到 6.6 用的地址：
+`0x240000@0x880000000`。因此 run 43 的测试镜像 cmdline 已经带上
+`ace6_ramoops=0x880000000,0x240000`。启动日志里应出现
+`ace6: ramoops override: 0x240000@0x880000000 (DT picked ...)`。
 
-```sh
-# 任选其一，把输出发我
-dmesg | grep -i ramoops
-# 或（若 recovery 的 adb 可用）
-adb shell "dmesg | grep -i ramoops"
-```
+获取方式：在 recovery 的 `dmesg` 里看到 `ramoops: using 0x240000@0x880000000`。
 
-预期能看到类似 `ramoops: using 0x240000@0x....` 的一行，把 `0x....` 地址告诉我。
-我会把它加进测试镜像 cmdline（`ace6_ramoops=0x地址,0x240000`），重新出镜像后再测：
-7.3 启动被挂起后，用 recovery 读 `/sys/fs/pstore/console-ramoops-0` 就应与 7.3 写的一致。
-在拿到地址之前，这个补丁只是先随内核编译验证。
+### 下一步真机测试（用 run 43 / artifact `ace6-gki-7311-43`）
+
+1. 刷入 `dist/ace6-boot-test/boot.img` 到 `boot_a`（只动 boot_a，先备份）。
+2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应
+   仍无输出，ADB 仍可能没有。
+3. 强制重启进入 OrangeFox recovery，在终端复制：
+
+   ```sh
+   cp /sys/fs/pstore/console-ramoops-0 /sdcard/Download/ace6-7.3-console.log
+   cp /sys/fs/pstore/pmsg-ramoops-0 /sdcard/Download/ace6-7.3-pmsg.log
+   ```
+
+   把 `ace6-7.3-console.log` 发我。由于 7.3 这次被强制固定在 6.6 的
+   `0x880000000`，内容应该不再是逐字节损坏的乱码；若仍是乱码或文件不存在，
+   把 recovery 的 `dmesg | grep -i ramoops` 和文件大小一起告诉我。
+4. 回滚：把备份的 `boot_a.img` 刷回 `boot_a`。

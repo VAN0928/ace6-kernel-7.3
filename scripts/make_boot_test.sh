@@ -10,7 +10,7 @@ IMG=${IMAGE:-$ROOT/dist/Image}
 TOOL=${MKBOOTIMG:-$ROOT/src/mkbootimg/mkbootimg.py}
 UNPACK=${UNPACK_BOOTIMG:-$ROOT/src/mkbootimg/unpack_bootimg.py}
 OUT=$ROOT/dist/ace6-boot-test
-CMDLINE=${CMDLINE:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1"}
+CMDLINE=${CMDLINE:-"ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000"}
 
 [ -f "$IMG" ] || { echo "make_boot_test: missing $IMG" >&2; exit 1; }
 [ -f "$TOOL" ] && [ -f "$UNPACK" ] || {

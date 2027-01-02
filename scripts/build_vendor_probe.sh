@@ -316,8 +316,12 @@ s, n = re.subn(r"sde_connector_mode_valid\(struct drm_connector \*connector,\s*"
                r"struct drm_display_mode \*mode\)",
                "sde_connector_mode_valid(struct drm_connector *connector,\n"
                "\t\tconst struct drm_display_mode *mode)", s)
+s, n2 = re.subn(r"c_conn->ops\.mode_valid\(connector,\s*mode,",
+                "c_conn->ops.mode_valid(connector, "
+                "(struct drm_display_mode *)mode,", s)
 wr(p, s)
-print("probe: sde_connector_mode_valid const mode:", n)
+print("probe: sde_connector_mode_valid const mode:", n,
+      "ops.mode_valid const cast:", n2)
 
 # 7.3 dropped the legacy drm_bridge_funcs.pre_enable/enable/disable/post_disable
 # hooks; the atomic_* variants get the atomic state passed in.  Add the state

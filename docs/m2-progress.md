@@ -508,3 +508,18 @@
 - 测试镜像 kernel 39,391,744 字节；产物 artifact `ace6-gki-7311-63`（102.0 MB）。
 - 真机仍待反馈：run 60 `boot-auto.img` 时深绿色纯屏、<10 秒自动重启、PC 无 USB；
   run 62/63 已启用 Gunyah watchdog 等驱动，需验证是否不再自动重启。
+
+
+### USB/ADB 配置审计（run 63 后）
+
+- 7.3 构建配置中 USB gadget 全部为内建（不是未加载的模块）：
+  `CONFIG_USB=y`、`CONFIG_USB_GADGET=y`、`CONFIG_USB_CONFIGFS=y`、
+  `CONFIG_USB_F_FS=y`、`CONFIG_USB_CONFIGFS_F_FS=y`、`CONFIG_USB_DWC3=y`、
+  `CONFIG_USB_DWC3_QCOM=y`、`CONFIG_USB_LIBCOMPOSITE=y`、`CONFIG_USB_F_SERIAL=y`、
+  `CONFIG_USB_F_ACM=y`；
+- Type-C/角色切换/USB PHY：`CONFIG_TYPEC=y`、`CONFIG_TYPEC_UCSI=y`、
+  `CONFIG_USB_ROLE_SWITCH=y`、`CONFIG_EXTCON=y`、`CONFIG_PHY_QCOM_QMP_USB=y`、
+  `CONFIG_PHY_QCOM_EUSB2_REPEATER=y`、`CONFIG_PHY_QCOM_M31_EUSB=y`。
+- 因此 PC 无 ADB/USB 反应不是缺 USB gadget 模块或 configfs 配置，更可能是早期
+  启动/用户态未起来，或 USB 角色/PHY 由未移植的 vendor 模块（如 qcom USB
+  role switch）处理；需 run 63 停住后再判断。

@@ -481,6 +481,20 @@ PY
 		DISP_RC=1
 		echo "probe: display build FAILED; first errors:"
 		grep -nE 'error:|fatal error:|ERROR:|Error [0-9]|No rule|undefined' "$DISP_LOG" | head -40 || true
+		# Full (non-truncated by modpost's 10-report limit) list of unresolved
+		# symbols in msm_drm.o that the kernel/other modules do not export.
+		if [ -f "$DISP/msm/msm_drm.o" ] && command -v llvm-nm >/dev/null 2>&1; then
+			llvm-nm -u "$DISP/msm/msm_drm.o" 2>/dev/null | awk '{print $NF}' | sort -u > /tmp/ace6-undef-all.txt
+			if [ -f "$OUT/Module.symvers" ]; then
+				awk '{print $2}' "$OUT/Module.symvers" | sort -u > /tmp/ace6-ksym.txt
+			else
+				: > /tmp/ace6-ksym.txt
+			fi
+			comm -23 /tmp/ace6-undef-all.txt /tmp/ace6-ksym.txt | \
+				grep -vE '^(_GLOBAL_OFFSET_TABLE_|__this_module|__.*|.*\.o)$' > "$DEST/display-unresolved.txt" || true
+			echo "probe: msm_drm.o unresolved non-kernel symbols ($(wc -l < "$DEST/display-unresolved.txt")):"
+			head -80 "$DEST/display-unresolved.txt" || true
+		fi
 	fi
 fi
 

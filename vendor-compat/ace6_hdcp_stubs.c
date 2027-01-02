@@ -13,6 +13,7 @@
 
 #include <linux/errno.h>
 #include <linux/types.h>
+#include <linux/qtee_shmbridge.h>
 #include "oplus_display_interface.h"
 
 void *hdcp1_init(void)
@@ -220,4 +221,56 @@ int oplus_ofp_panel_hbm_status_update(void *sde_encoder_phys)
 int oplus_ofp_notify_uiready(void *sde_encoder_phys)
 {
 	return 0;
+}
+
+int oplus_adfr_irq_handler(void *sde_encoder_phys, unsigned int irq_type)
+{
+	return 0;
+}
+
+int oplus_adfr_osync_tearcheck_update(void *sde_encoder_phys)
+{
+	return 0;
+}
+
+int oplus_adfr_force_off_osync_mode(void *sde_encoder_phys)
+{
+	return 0;
+}
+
+int oplus_ofp_aod_off_hbm_on_delay_check(void *sde_encoder_phys)
+{
+	return 0;
+}
+
+int oplus_ofp_pressed_icon_status_update(void *sde_encoder_phys,
+					 unsigned int irq_type)
+{
+	return 0;
+}
+
+int oplus_ofp_aod_display_on_set(void *sde_encoder_phys)
+{
+	return 0;
+}
+
+/* securemsm-kernel smmu-proxy and qtee shmbridge interfaces. */
+int smmu_proxy_get_csf_version(void *csf_version)
+{
+	return -EOPNOTSUPP;
+}
+
+int smmu_proxy_switch_sid(struct device *client_dev, u32 op)
+{
+	return -EOPNOTSUPP;
+}
+
+bool qtee_shmbridge_is_enabled(void)
+{
+	return false;
+}
+
+int32_t qtee_shmbridge_allocate_shm(size_t size, struct qtee_shm *shm)
+{
+	return -EOPNOTSUPP;
 }

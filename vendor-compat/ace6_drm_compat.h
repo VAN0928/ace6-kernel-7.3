@@ -14,14 +14,92 @@
 #include "ace6_vendor_compat.h"
 #include <linux/vmalloc.h>
 #include <linux/irqdomain.h>
+#include <linux/of.h>
+#include <linux/fs.h>
+#include <linux/device.h>
 #include <drm/drm_atomic.h>
 #include <drm/drm_print.h>
+#include <drm/drm_fb_helper.h>
+#include <drm/drm_panel.h>
+#include <drm/drm_mipi_dsi.h>
+#include <drm/drm_vblank.h>
 
 #define drm_atomic_state		drm_atomic_commit
 #define drm_atomic_state_alloc		drm_atomic_commit_alloc
 #define drm_atomic_state_clear		drm_atomic_commit_clear
 #define drm_atomic_state_put		drm_atomic_commit_put
 #define drm_atomic_state_get		drm_atomic_commit_get
+#define drm_atomic_state_init		drm_atomic_commit_init
+#define drm_atomic_state_default_clear	drm_atomic_commit_default_clear
+#define drm_atomic_state_default_release drm_atomic_commit_default_release
+
+/* DRM atomic state getters renamed: "existing" -> "new". */
+#define drm_atomic_get_existing_plane_state	drm_atomic_get_new_plane_state
+#define drm_atomic_get_existing_crtc_state	drm_atomic_get_new_crtc_state
+#define drm_atomic_get_existing_connector_state	drm_atomic_get_new_connector_state
+#define drm_atomic_get_existing_private_obj_state \
+	drm_atomic_get_new_private_obj_state
+#define drm_atomic_get_existing_bridge_state	drm_atomic_get_new_bridge_state
+
+/* 7.3 removed the legacy bus-level IOMMU check; SM8750 always has an IOMMU. */
+static inline bool ace6_iommu_present(struct bus_type *bus)
+{
+	return true;
+}
+#define iommu_present			ace6_iommu_present
+#define no_llseek			noop_llseek
+
+/*
+ * drm_wait_one_vblank(dev, pipe) was replaced by
+ * drm_crtc_wait_one_vblank(crtc) with the crtc looked up by the caller.
+ */
+static inline void ace6_drm_wait_one_vblank(struct drm_device *dev,
+					    unsigned int pipe)
+{
+	struct drm_crtc *crtc = drm_crtc_from_index(dev, pipe);
+
+	if (crtc)
+		drm_crtc_wait_one_vblank(crtc);
+}
+#define drm_wait_one_vblank		ace6_drm_wait_one_vblank
+
+/* irq_domain_add_linear() removed; fwnode based create_linear() replaces it. */
+static inline struct irq_domain *
+ace6_irq_domain_add_linear(struct device_node *np, unsigned int size,
+			   const struct irq_domain_ops *ops, void *host_data)
+{
+	return irq_domain_create_linear(of_fwnode_handle(np), size, ops,
+					host_data);
+}
+#define irq_domain_add_linear		ace6_irq_domain_add_linear
+
+/*
+ * drm_panel_init() is gone in 7.3; panels are now allocated through
+ * devm_drm_panel_alloc() which fills in the same fields.  Vendor panels are
+ * embedded in their own structures, so fill the fields the public API touches.
+ */
+static inline int
+ace6_drm_panel_init(struct drm_panel *panel, struct device *dev,
+		    const struct drm_panel_funcs *funcs, int connector_type)
+{
+	INIT_LIST_HEAD(&panel->list);
+	INIT_LIST_HEAD(&panel->followers);
+	mutex_init(&panel->follower_lock);
+	panel->dev = dev;
+	panel->funcs = funcs;
+	panel->connector_type = connector_type;
+	kref_init(&panel->refcount);
+	return 0;
+}
+#define drm_panel_init			ace6_drm_panel_init
+
+/* Only the _multi variant exists in 7.3; probe-only no-op for the old call. */
+static inline int
+ace6_mipi_dsi_dcs_set_tear_off(struct mipi_dsi_device *dsi)
+{
+	return 0;
+}
+#define mipi_dsi_dcs_set_tear_off	ace6_mipi_dsi_dcs_set_tear_off
 
 /*
  * Vendor (msm-kernel) clock and LLCC extensions that the 6.6 display driver

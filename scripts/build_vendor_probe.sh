@@ -157,6 +157,96 @@ s = s.replace("->struct_mutex", "->mode_config.mutex")
 print("probe: sde_hw_reg_dma_v1.c struct_mutex uses patched:", n)
 open(regdma, "w", encoding="utf-8").write(s)
 PY
+	# 7.3 mechanical migrations in the fetched display source copy:
+	#   - tracepoints: __assign_str(dst, src) -> __assign_str(dst)
+	#   - clk_ops.round_rate removed (probe: drop the descriptors)
+	#   - drm_device.struct_mutex removed (use mode_config.mutex)
+	#   - platform_driver.remove now returns void (rewrite matching funcs)
+	python3 - "$DISP/msm" <<'PY'
+import os
+import re
+import sys
+
+root = sys.argv[1]
+
+def rd(p):
+    return open(p, encoding="utf-8").read()
+
+def wr(p, s):
+    open(p, "w", encoding="utf-8").write(s)
+
+trace = os.path.join(root, "sde", "sde_trace.h")
+s = rd(trace)
+s, n = re.subn(r"__assign_str\(\s*([A-Za-z_]\w*)\s*,[^;]*\);",
+               r"__assign_str(\1);", s)
+wr(trace, s)
+print("probe: sde_trace.h __assign_str(dst, src) -> (dst):", n)
+
+for rel in ("dp/dp_pll_5nm.c", "dp/dp_pll_4nm.c", "dp/dp_pll_3nm.c",
+            "dsi/dsi_pll_5nm.c", "dsi/dsi_pll_4nm.c", "dsi/dsi_pll_3nm.c"):
+    p = os.path.join(root, rel)
+    if not os.path.exists(p):
+        print("probe: missing", rel)
+        continue
+    s = rd(p)
+    s, n = re.subn(r"(?m)^[ \t]*\.round_rate[ \t]*=.*\n", "", s)
+    wr(p, s)
+    print("probe: removed .round_rate entries from", rel, ":", n)
+
+mutex_hits = 0
+for dp, _dn, fn in os.walk(root):
+    for f in fn:
+        if not f.endswith((".c", ".h")):
+            continue
+        p = os.path.join(dp, f)
+        s = rd(p)
+        if "->struct_mutex" in s:
+            c = s.count("->struct_mutex")
+            s = s.replace("->struct_mutex", "->mode_config.mutex")
+            wr(p, s)
+            mutex_hits += c
+print("probe: ->struct_mutex -> ->mode_config.mutex:", mutex_hits)
+
+remove_done = []
+for dp, _dn, fn in os.walk(root):
+    for f in fn:
+        if not f.endswith(".c"):
+            continue
+        p = os.path.join(dp, f)
+        s = rd(p)
+        names = set(re.findall(r"\.remove\s*=\s*([A-Za-z_]\w*)", s))
+        if not names:
+            continue
+        changed = False
+        for name in names:
+            m = re.search(r"(?m)^static[ \t]+int[ \t]+" + re.escape(name) +
+                          r"[ \t]*\([^)]*\)[ \t\r\n]*\{", s)
+            if not m:
+                continue
+            brace = s.find("{", m.start())
+            depth = 0
+            i = brace
+            while i < len(s):
+                if s[i] == "{":
+                    depth += 1
+                elif s[i] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                i += 1
+            if i >= len(s):
+                continue
+            head = s[m.start():brace]
+            body = s[brace:i + 1]
+            head = re.sub(r"^static[ \t]+int", "static void", head)
+            body2 = re.sub(r"\breturn\s+[^;]+;", "return;", body)
+            s = s[:m.start()] + head + body2 + s[i + 1:]
+            changed = True
+            remove_done.append(os.path.relpath(p, root) + ":" + name)
+        if changed:
+            wr(p, s)
+print("probe: .remove functions converted to void:", ", ".join(remove_done))
+PY
 	DISP_CFLAGS="-Wno-error -include $ROOT/vendor-compat/ace6_drm_compat.h -I$ROOT/vendor-compat -I$ROOT/src/vendor-msm-include/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/msm_ext_display/include -I$VENDOR/vendor/qcom/opensource/mm-drivers/sync_fence/include -I$DISP/oplus/SM8750 -I$DISP/oplus/SM8750/include -I$VENDOR/vendor/oplus/kernel/boot/include -I$ROOT/src/vendor-panel-notifier/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/msm/synx -I$VENDOR/vendor/qcom/opensource/synx-kernel/include -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi -I$VENDOR/vendor/qcom/opensource/synx-kernel/include/uapi/synx/media"
 	if make -k -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= \
 		KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ "KCFLAGS=$DISP_CFLAGS" \

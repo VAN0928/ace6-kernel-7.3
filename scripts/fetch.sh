@@ -81,6 +81,11 @@ if [ "$FETCH_VENDOR" = 1 ]; then
 		include/linux/ipc_logging.h \
 		include/linux/qtee_shmbridge.h \
 		include/linux/soc/qcom/spmi-pmic-arb.h \
+		include/linux/pinctrl/qcom-pinctrl.h \
+		include/soc/oplus/system/oplus_mm_kevent_fb.h \
+		include/linux/pfn_t.h \
+		include/linux/mem-buf.h \
+		include/linux/msm_dma_iommu_mapping.h \
 		include/soc/qcom/crm.h \
 		include/soc/qcom/of_common.h \
 		include/soc/qcom/secure_buffer.h \

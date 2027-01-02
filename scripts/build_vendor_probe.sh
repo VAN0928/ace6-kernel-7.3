@@ -134,7 +134,8 @@ if [ -d "$DISP/msm" ]; then
 	# Link the probe-only HDCP stubs (QSEECom/TEE backed hdcp1_*/hdcp2_*
 	# backend from securemsm-kernel/hdcp is not part of the ACK 7.3 tree).
 	cp "$ROOT/vendor-compat/ace6_hdcp_stubs.c" "$DISP/msm/ace6_hdcp_stubs.c"
-	printf '\nmsm_drm-y += ace6_hdcp_stubs.o\n' >> "$DISP/msm/Kbuild"
+	cp "$ROOT/vendor-compat/ace6_extra_stubs.c" "$DISP/msm/ace6_extra_stubs.c"
+	printf '\nmsm_drm-y += ace6_hdcp_stubs.o ace6_extra_stubs.o\n' >> "$DISP/msm/Kbuild"
 	# 7.3: drm_atomic_state is no longer pulled in transitively.
 	sed -i 's|#include "msm_drv.h"|#include <drm/drm_atomic.h>\n#include "msm_drv.h"|' "$DISP/msm/msm_kms.h"
 	# 7.3: platform_driver.remove returns void.

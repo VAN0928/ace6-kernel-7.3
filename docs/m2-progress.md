@@ -160,6 +160,23 @@
   `oplus_bsp_tp_hbp_syna_s3910` → `oplus_hbp_core`。
 - 仍只是编译 + modinfo 静态检查，未加载到内核/真机；boot-only 测试镜像
   （含 `ace6_hold_reboot=1` 调试 cmdline）在 run 33、34 中均重新生成。
+
+### 显示驱动进一步试编（run 53167743457 / 53165713050 / 53163456332，artifact 36-38）
+
+- 通过增加 vendor 头文件与 `DRM atomic` 改名兼容头（`vendor-compat/ace6_drm_compat.h`：
+  `drm_atomic_state`→`drm_atomic_commit` 等），显示驱动已经越过此前所有
+  “找不到头文件”和 `drm_atomic_state` 不完整类型的早期错误，进入真正的 API 适配阶段。
+- run 39 暴露的 7.3 API 不兼容（尚未处理）：
+  - `drm_bridge_funcs`：`pre_enable`/`enable`/`disable`/`post_disable` 在 7.3 已不存在；
+  - `drm_bridge_attach` 多了参数（调用处 expected 3, have 4）；
+  - `drm_dp_mst_topology_mgr` 的 atomic payload 回调签名改变；
+  - `clk_ops.round_rate` 已移除（`dp_pll_5nm.c` / `4nm.c` / `3nm.c`）；
+  - 多个 `platform_driver.remove` 仍是 `int (*)(struct platform_device *)`，7.3 要求 void；
+  - 仍缺头文件：`qcom_sync_file.h`、`oplus_display_sysfs_attrs.h`（在后续轮次可继续定位），
+    以及更早的 `synx_header.h`（已通过 `-I synx-kernel/include/uapi/synx/media` 解决）、
+    `linux/ipc_logging.h`（已下载解决）。
+- 结论：显示厂商驱动不是补几个头就能编过，需要成片修改 DRM bridge/MST/时钟 API 的厂商源码，
+  这是一个独立的大工程；目前没有显示 `.ko`。
 - S3910 芯片驱动在 HBP 核心之后单独试编（`M=.../chips/synaptics/s3910`，
   `CONFIG_TOUCHSCREEN_HBP_SYNA_S3910=m`，include 路径加 HBP 根目录与 S3910
   目录，符号表加上 `oplus_hbp_core/Module.symvers`），同样一次通过；日志在

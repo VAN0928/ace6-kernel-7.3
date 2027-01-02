@@ -8,10 +8,10 @@ ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53251615102](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53251615102)
-- Artifact：`ace6-gki-7311-43`，解压后的
+- CI run：[53253992345](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53253992345)
+- Artifact：`ace6-gki-7311-45`，解压后的
   `dist/ace6-boot-test/boot.img` 与 `SHA256SUMS`、`header.txt`。
-- 已校验的头部：`ANDROID!`、header version 4、kernel size 39,248,384 字节、
+- 已校验的头部：`ANDROID!`、header version 4、kernel size 39,387,648 字节、
   ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`、
   boot signature size 0。与原厂 `boot_a` 一样是 header v4、无 ramdisk、
   无签名。
@@ -118,13 +118,13 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 `ace6: ramoops override: ... (DT picked ...)`。
 
 已从 OrangeFox recovery 的 `dmesg | grep -i ramoops` 得到 6.6 用的地址：
-`0x240000@0x880000000`。因此 run 43 的测试镜像 cmdline 已经带上
+`0x240000@0x880000000`。因此 run 43 起（run 45 仍相同）的测试镜像 cmdline 已带上
 `ace6_ramoops=0x880000000,0x240000`。启动日志里应出现
 `ace6: ramoops override: 0x240000@0x880000000 (DT picked ...)`。
 
 获取方式：在 recovery 的 `dmesg` 里看到 `ramoops: using 0x240000@0x880000000`。
 
-### 下一步真机测试（用 run 43 / artifact `ace6-gki-7311-43`）
+### 下一步真机测试（用 run 45 / artifact `ace6-gki-7311-45`）
 
 1. 刷入 `dist/ace6-boot-test/boot.img` 到 `boot_a`（只动 boot_a，先备份）。
 2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应

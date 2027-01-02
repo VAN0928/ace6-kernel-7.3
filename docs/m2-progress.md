@@ -305,3 +305,40 @@
   - `drm_panel_init` 改为 devm 分配路径、`mipi_dsi_dcs_set_tear_off` 只有 `_multi`
     版本、`drm_wait_one_vblank`→`drm_crtc_wait_one_vblank`、`irq_domain_add_linear`
     移除、`drm_dp_mst` 回调签名变化、`drm_atomic_private_obj_init` 去掉 state 参数。
+
+### 显示迁移第三批与 ramoops 地址真机测试（run 43–45）
+
+- **用户从 OrangeFox recovery 的 `dmesg | grep -i ramoops` 得到 6.6 用的地址**：
+  `ramoops: using 0x240000@0x880000000`。测试镜像 cmdline 从 run 43 起携带
+  `ace6_ramoops=0x880000000,0x240000`；run 43 验证：5 个内核补丁全部应用，
+  boot.img 头部记录 `ace6_ramoops=0x880000000,0x240000`（artifact `ace6-gki-7311-43`）。
+  目的：7.3 强制写到 recovery 能读的同一物理区间，解决此前 pstore 乱码。
+- run 44 首次尝试在 `base.config` 直接加 `CONFIG_DRM_CLIENT_SELECTION=y` +
+  `CONFIG_DRM_FBDEV_EMULATION=y`，GKI 构建失败：前者是隐藏符号（fragment 行被
+  olddefconfig 丢弃，后者依赖它也被丢弃）。run 45 改为启用
+  `CONFIG_DRM_VKMS=y`（会 `select DRM_CLIENT_SELECTION`）后两个配置均保留，
+  GKI 构建成功（`drm_fbdev_client.o`、`drm_fbdev_shmem.o` 编出）。
+- run 42 显示迁移（错误行 66）：`pfn_t` 类型 7.3 已移除（补 `typedef struct { unsigned long val; } pfn_t;`）；
+  `MODULE_IMPORT_NS(DMA_BUF)` → 带引号；`of_property_for_each_u32` 7.3 改为 3 参数
+  （去掉 prop/cur）；`msm_fb.c` 的 `drm_get_format_info()` 改为 `(dev, pixel_format, modifier)`、
+  `drm_helper_mode_fill_fb_struct()` 增加 format info 参数、`fb_create` 回调增加
+  format info 参数；`msm_drv.c` 移除 `drm_driver` 的 `lastclose`/`date` 和
+  `mode_config_funcs.output_poll_changed`；`compare_name_mdp` 第二参数改 `const void *`。
+- run 45 显示探测（artifact `ace6-gki-7311-45`，`display-build.log`）：
+  **错误行 66 → 31**。剩余 31 条分类：
+  - `drm_bridge_funcs` 的 `attach` 签名变化、`pre_enable/enable/disable/post_disable`
+    被 7.3 移除：`dp_drm.c` 5 条、`dp_mst_drm.c` 5 条、`dsi_drm.c` 5 条；
+  - `dp_mst_drm.c`：MST atomic payload 回调签名 1 条 + `drm_atomic_private_obj_init`
+    多一个参数 1 条 + `dp_mst_drm.c` 内 bridge attach 相关的 `too many arguments` 等；
+  - `sde_connector.c` 2 条：`mode_valid` 回调第二参数应 `const`；
+  - `sde_kms.c` 1 条：`qcom_scm_mem_protect_sd_ctrl` 在 7.3 ACK 中找不到（原 vendor SCM 扩展）；
+  - `sde_cesta.c` 2 条：`QCOM_ICC_TAG_PWR_ST_0/1` 不存在；
+  - `sde_rsc` 的 enum `sde_rsc_client_type` 不完整（`sde_rsc.h` 2 条）；
+  - `msm_cooling_device.c`、`msm_gem.c`(pfn_t 传给 unsigned long)、`msm_gem_prime.c`、
+    `sde_fence.c`(`dma_fence_array_create` 参数少 1)、`sde_encoder_phys_wb.c`
+    (`drm_atomic_get_private_obj_state` 参数变化) 各 1–2 条；
+  - 仍缺头 `linux/qti-smmu-proxy-callbacks.h`（需从 msm-kernel include 取）；
+  - `pfn_t.h` 与 7.3 类型/函数签名的小冲突若干。
+- 结论：显示驱动仍**没有 `.ko`**，但剩余错误已从 342 降到 31，且已高度集中在
+  DRM bridge 重构和少数 vendor API 上。真机测试镜像（run 45）已带上 ramoops 地址固定参数，
+  等待用户实测后读取 recovery 中的 `/sys/fs/pstore/console-ramoops-0` 获取真实启动日志。

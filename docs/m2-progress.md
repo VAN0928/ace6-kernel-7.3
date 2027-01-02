@@ -490,3 +490,21 @@
 - run 61（仅 IPCC/hwspinlock）因新推送触发并发取消，其改动已包含在 run 62 中。
 - 下一步真机测试：用 run 62 的 `boot-auto.img`（无 ramoops 覆盖）刷 boot_a，
   观察是否还 <10 秒自动重启；若不再重启/能停住，再进 recovery 检查 pstore。
+
+
+### run 63：SPMI PMIC MFD/PINCTRL + CPUFREQ_HW 内建（run 53300459232 / artifact ace6-gki-7311-63）
+
+- 配置新增：
+  - `CONFIG_MFD_SPMI_PMIC=y`（原厂第一阶段 `qcom-spmi-pmic.ko`；ACK
+    `drivers/mfd/qcom-spmi-pmic.c`）
+  - `CONFIG_PINCTRL_QCOM_SPMI_PMIC=y`（PMIC GPIO/MPP，触摸/ICC/ADC 使用）
+  - `CONFIG_ARM_QCOM_CPUFREQ_HW=y`（原厂 `qcom-cpufreq-hw.ko`；ACK
+    `drivers/cpufreq/qcom-cpufreq-hw.c`）
+- run 63（commit `75d1e18`）验证通过：构建日志显示编出
+  `qcom-spmi-pmic.o`、`pinctrl-spmi-gpio.o`、`pinctrl-spmi-mpp.o`、
+  `qcom-cpufreq-hw.o`，且此前 `qcom-pdc.o`、`gunyah_wdt.o`、`qcom-ipcc.o`、
+  `qcom_hwspinlock.o` 仍在；GKI 7.3.11、3 个测试镜像、18 个厂商模块（含
+  `msm_drm.ko`）与 vermagic 全部通过。
+- 测试镜像 kernel 39,391,744 字节；产物 artifact `ace6-gki-7311-63`（102.0 MB）。
+- 真机仍待反馈：run 60 `boot-auto.img` 时深绿色纯屏、<10 秒自动重启、PC 无 USB；
+  run 62/63 已启用 Gunyah watchdog 等驱动，需验证是否不再自动重启。

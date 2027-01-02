@@ -9,11 +9,11 @@ ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53297986342](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53297986342)
-- Artifact：`ace6-gki-7311-62`，解压后的
+- CI run：[53300459232](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53300459232)
+- Artifact：`ace6-gki-7311-63`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
-- 已校验的头部：`ANDROID!`、header version 4、kernel size 39,387,648 字节、
+- 已校验的头部：`ANDROID!`、header version 4、kernel size 39,391,744 字节、
   ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`、
   boot signature size 0。与原厂 `boot_a` 一样是 header v4、无 ramdisk、
   无签名。
@@ -216,8 +216,14 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   `qcom_hwspinlock.ko`）与 `CONFIG_GUNYAH_WATCHDOG=y` 一起在 run 62 验证：
   run 62 构建日志确认编入 `qcom-pdc.o`、`gunyah_wdt.o`、`qcom-ipcc.o`、
   `qcom_hwspinlock.o`，18 个厂商模块与 GKI/测试镜像全部通过。
+- run 63（commit `75d1e18`，run `53300459232`，artifact `ace6-gki-7311-63`）
+  额外启用 `CONFIG_MFD_SPMI_PMIC=y`、`CONFIG_PINCTRL_QCOM_SPMI_PMIC=y`、
+  `CONFIG_ARM_QCOM_CPUFREQ_HW=y`；构建日志确认编出 `qcom-spmi-pmic.o`、
+  `pinctrl-spmi-gpio.o`、`pinctrl-spmi-mpp.o`、`qcom-cpufreq-hw.o`，且此前
+  `qcom-pdc.o`、`gunyah_wdt.o`、`qcom-ipcc.o`、`qcom_hwspinlock.o` 仍在；
+  GKI、3 个测试镜像、18 个厂商模块全部通过。
 
-### 下一步真机测试（用 run 62 / artifact `ace6-gki-7311-62`）
+### 下一步真机测试（用 run 63 / artifact `ace6-gki-7311-63`）
 
 1. 先刷入 `dist/ace6-boot-test/boot-auto.img` 到 `boot_a`（只动 boot_a，先备份）；
    这是不带 `ace6_ramoops` 覆盖的版本，且 run 62 已加入 Gunyah watchdog 驱动。

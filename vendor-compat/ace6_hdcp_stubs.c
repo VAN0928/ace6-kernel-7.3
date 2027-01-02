@@ -3,7 +3,7 @@
  * Probe-only HDCP stubs for the OnePlusOSS display driver on Linux 7.3.
  *
  * The vendor msm_drm.ko links HDCP support that calls the QSEECom/TEE backed
- * hdcp1_*/hdcp2_* API exported by securemsm-kernel/hdcp/hdcp_main.c.  That
+ * hdcp1 and hdcp2 API exported by securemsm-kernel/hdcp/hdcp_main.c.  That
  * module needs the vendor QSEECom/SCM invoke stack which is not part of the
  * ACK 7.3 tree, so the probe links these stubs instead: feature detection
  * reports unsupported and operations return -EOPNOTSUPP.  This lets modpost

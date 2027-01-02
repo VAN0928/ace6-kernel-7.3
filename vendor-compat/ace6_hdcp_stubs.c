@@ -123,7 +123,7 @@ struct oplus_display_ops oplus_display_ops;
 unsigned int oplus_display_trace_enable;
 
 /* Engineering-mode version query (oplus project module) */
-int get_eng_version(void)
+unsigned int get_eng_version(void)
 {
 	return 0;
 }

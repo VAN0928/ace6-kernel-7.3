@@ -171,6 +171,8 @@ new = ("dma_fence_array_create(f->num_fences, fences,\n"
        "\t\t\t\tdma_fence_context_alloc(1), 0);")
 if old in s:
     s = s.replace(old, new)
+s = s.replace("fence->lock", "dma_fence_spinlock(fence)")
+s = s.replace("dma_fence_enable_sw_signaling(", "dma_fence_enable_signaling(")
 open(p, "w", encoding="utf-8").write(s)
 print("probe: sync_fence dma_fence_array_create argument fix applied")
 PY

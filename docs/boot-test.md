@@ -1,16 +1,16 @@
 # 首次真机启动测试包（boot-only）
 
 **状态**：这是真机试启动用的测试镜像，不是可用系统。目前只编译通过了
-GKI 内核 + 17 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依赖，均只在
-  artifact 的 `dist/vendor-probe/`，**未打进 boot 镜像**）；显示驱动的所有 `.c`
-  已能编译通过，但 modpost 仍有 67 个 OnePlus/TEE/HW-fence 等私有接口未解析，
-  **尚未产出 `msm_drm.ko`**。**大概率到不了 ColorOS**。它的目的是验证内核能否启动以及
+GKI 内核 + 18 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依赖，加上
+  `msm_drm.ko` 35 MB；均只在 artifact 的 `dist/vendor-probe/`，**未打进 boot 镜像**）。
+  `msm_drm.ko` 为打通 7.3 编译/modpost 使用了大量探测桩（HDCP/OFP/ADFR/TEE/
+  HW-fence 等私有接口不是真实实现），**不代表显示功能可用**。**大概率到不了 ColorOS**。它的目的是验证内核能否启动以及
 ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53276381453](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53276381453)
-- Artifact：`ace6-gki-7311-55`，解压后的
+- CI run：[53281995714](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53281995714)
+- Artifact：`ace6-gki-7311-57`，解压后的
   `dist/ace6-boot-test/boot.img` 与 `SHA256SUMS`、`header.txt`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,387,648 字节、
   ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`、
@@ -119,13 +119,28 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 `ace6: ramoops override: ... (DT picked ...)`。
 
 已从 OrangeFox recovery 的 `dmesg | grep -i ramoops` 得到 6.6 用的地址：
-`0x240000@0x880000000`。因此 run 43 起（run 55 仍相同）的测试镜像 cmdline 已带上
+`0x240000@0x880000000`。因此 run 43 起（run 57 仍相同）的测试镜像 cmdline 已带上
 `ace6_ramoops=0x880000000,0x240000`。启动日志里应出现
 `ace6: ramoops override: 0x240000@0x880000000 (DT picked ...)`。
 
 获取方式：在 recovery 的 `dmesg` 里看到 `ramoops: using 0x240000@0x880000000`。
 
-### 下一步真机测试（用 run 55 / artifact `ace6-gki-7311-55`）
+### 2027-01-02 真机测试记录（run 55）：recovery 的 `/sys/fs/pstore` 为空
+
+- 刷入 run 55（带 `ace6_ramoops=0x880000000,0x240000`）后，用户进 OrangeFox
+  recovery 查看 `/sys/fs/pstore/` 为**空**，没有拿到 7.3 的日志。
+- 待确认的原因：
+  - `0x880000000` 换算为 34 GB，对 16 GB 的 Ace 6 而言偏高；实际 recovery
+    dmesg 可能是 `0x88000000`（少一个 0，约 2.1 GB），若如此则当前 cmdline 地址错误，
+    需要改成准确地址后重出镜像；
+  - OrangeFox 启动时可能已经读取/移走了 `console-ramoops-0`，需要到 `/tmp`、
+    `/sdcard` 搜索 `*ramoops*`/`*pstore*`，并用 `ls -la /sys/fs/pstore` 确认；
+  - 也可能是 7.3 的 `ramoops_probe` 因地址无效或资源冲突失败，需要 recovery 的
+    `dmesg | grep -i -E 'ramoops|pstore'` 与 `/proc/iomem` 的 System RAM 范围。
+- 在拿到可读日志前，7.3 测试内核的早期启动失败点仍未知；run 57 的测试 boot 镜像
+  与 run 55 相同（cmdline 未变），仍等待 recovery 侧信息。
+
+### 下一步真机测试（用 run 57 / artifact `ace6-gki-7311-57`）
 
 1. 刷入 `dist/ace6-boot-test/boot.img` 到 `boot_a`（只动 boot_a，先备份）。
 2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应

@@ -413,3 +413,22 @@
   - TEE/securemsm：`qtee_shmbridge_free_shm`、`smmu_proxy_*` 等（部分已用桩补）。
 - 结论：显示驱动的编译层已经通关；要产出 `msm_drm.ko`，下一步要么为这 67 个符号补探测桩，要么把对应的 OnePlus display/ADFR/OFP 源码、mm-drivers（hw_fence/mmrm/sync_fence/mem_buf）、`synx-kernel`、securemsm 子模块真正编译进来并导出符号。后一条更接近实际可用的显示驱动。
 - run 55 的测试镜像仍是可刷的真机测试包（artifact `ace6-gki-7311-55`），cmdline 含 `ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`。
+
+
+### 显示模块 msm_drm.ko 首次构建成功（run 57 / artifact ace6-gki-7311-57）
+
+- run 57（commit `8991287`，run `53281995714`）：`probe: display build OK`，产出
+  `dist/vendor-probe/msm_drm.ko`（**35 MB**），modpost 通过；`MANIFEST.txt` 行：
+  `msm_drm.ko | vermagic=7.3.11-ace6 SMP preempt mod_unload modversions aarch64 | depends=`
+- 至此 `dist/vendor-probe/` 共 **18 个 `.ko`**，vermagic 全部为 `7.3.11-ace6`：
+  原 17 个（触摸 4、`ufcs_class`、`oplus_chg_v2`、10 个 provider）加 `msm_drm.ko`。
+- `msm_drm.ko` 为打通 7.3 编译/modpost 使用了 `vendor-compat/ace6_hdcp_stubs.c` 与
+  `vendor-compat/ace6_extra_stubs.c` 的探测桩（HDCP1/2、OPLUS display ops/ADFR/OFP/
+  trackpoint、mmrm、msm_ext_disp、hw_fence、synx、smmu_proxy、qtee shmbridge 等大量
+  私有接口；桩返回 0/NULL/false）。**仅证明可编译并满足 modpost，不代表这些功能存在。**
+- 真正可用的显示还需要把 OnePlus display 私有源码（`oplus/SM8750/*.c` 等）、
+  mm-drivers、synx-kernel、securemsm 等按官方方式编译/移植进来，并把 `msm_drm.ko`
+  等 7.3 模块打包进可启动镜像（目前均未打进 boot 镜像）。
+- 真机方面：run 55 测试时 OrangeFox recovery 的 `/sys/fs/pstore/` 为空，尚未拿到
+  7.3 可读日志；待确认 recovery dmesg 的 ramoops 地址到底是 `0x880000000` 还是
+  `0x88000000`（后者少一个 0），以及 `/proc/iomem` 的 System RAM 范围。

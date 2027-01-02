@@ -104,11 +104,6 @@ bool oplus_ofp_need_pcc_change(void *s_crtc)
 	return false;
 }
 
-int spec_sync_wait_bind_array(void *fence_array, u32 timeout_ms)
-{
-	return -EINVAL;
-}
-
 /* oplus display core globals normally built from oplus/SM8750/*.c */
 struct oplus_display_ops oplus_display_ops;
 unsigned int oplus_display_trace_enable;

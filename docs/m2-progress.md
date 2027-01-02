@@ -602,3 +602,22 @@
   artifact `ace6-gki-7311-68`，102,248,857 字节。
 - 尚未删除 `vendor-compat/ace6_extra_stubs.c` 中的 `spec_sync_wait_bind_array` stub，
   也尚未让 msm_drm 依赖 `sync_fence.ko`（下一步可删除 stub 并加入 KBUILD_EXTRA_SYMBOLS）。
+
+
+### run 69：msm_drm 接入真实 sync_fence.ko（run 53314722913 / artifact ace6-gki-7311-69）
+
+- 删除 `vendor-compat/ace6_hdcp_stubs.c` 中的 `spec_sync_wait_bind_array` stub；
+  源码 `mm-drivers/sync_fence/src/qcom_sync_file.c` 导出
+  `EXPORT_SYMBOL_GPL(spec_sync_wait_bind_array)` 提供真实实现。
+- `scripts/build_vendor_probe.sh` 显示构建的 `EXT_SYMS` 追加
+  `$SYNC_DIR/Module.symvers`（`KBUILD_EXTRA_SYMBOLS` 同时含 msm_ext_display 与
+  sync_fence）。
+- run 69 验证通过（commit `aafe4a3`）：
+  - 日志：`probe: msm_ext_display build OK`、`probe: sync_fence build OK`、
+    `probe: display build OK`；
+  - MANIFEST：`msm_drm.ko | vermagic=7.3.11-ace6 SMP preempt mod_unload modversions aarch64 | depends=msm_ext_display,sync_fence`，
+    `msm_ext_display.ko | ... | depends=`，`sync_fence.ko | ... | depends=`；
+  - artifact `ace6-gki-7311-69`，102,249,727 字节；厂商模块仍为 20 个，GKI、
+    3 个测试镜像全部通过。
+- 目前 msm_drm 仍保留的探测桩：HDCP、OFP、ADFR、HW-fence、synx、mmrm、mem_buf 等
+  私有接口；真实模块替换工作继续。

@@ -10,8 +10,8 @@ GKI 内核 + 20 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依
 
 ## 产物
 
-- CI run：[53311999745](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53311999745)
-- Artifact：`ace6-gki-7311-68`，解压后的
+- CI run：[53314722913](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53314722913)
+- Artifact：`ace6-gki-7311-69`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,391,744 字节、
@@ -285,14 +285,25 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
   - run 68（commit `6d5d169`，run `53311999745`，artifact `ace6-gki-7311-68`，
     102,248,857 字节）通过，MANIFEST：
     `sync_fence.ko | vermagic=7.3.11-ace6 SMP preempt mod_unload modversions aarch64 | depends=`；
-  - 厂商模块总数增至 20；目前尚未删除 `ace6_extra_stubs.c` 中的
-    `spec_sync_wait_bind_array` stub，也尚未让 msm_drm 依赖 sync_fence（下一步做）。
+  - 厂商模块总数增至 20；run 68 尚未删除
+    `ace6_extra_stubs.c` 中的 `spec_sync_wait_bind_array` stub，也尚未让
+    msm_drm 依赖 sync_fence。
+- **run 69（commit `aafe4a3`，run `53314722913`，artifact `ace6-gki-7311-69`，
+  102,249,727 字节）：msm_drm 接入真实 sync_fence**：
+  - 删除 `vendor-compat/ace6_hdcp_stubs.c` 中的 `spec_sync_wait_bind_array` stub；
+  - 显示构建的 `KBUILD_EXTRA_SYMBOLS` 同时加入
+    `$EXTDISP/Module.symvers` 和 `$SYNC_DIR/Module.symvers`；
+  - 日志：`probe: msm_ext_display build OK`、`probe: sync_fence build OK`、
+    `probe: display build OK`；
+  - MANIFEST：`msm_drm.ko | ... | depends=msm_ext_display,sync_fence`，
+    `msm_ext_display.ko | ... | depends=`，`sync_fence.ko | ... | depends=`；
+  - 厂商模块仍为 20 个；GKI、3 个测试镜像、全部模块通过。
 
-### 下一步真机测试（用 run 68 / artifact `ace6-gki-7311-68`）
+### 下一步真机测试（用 run 69 / artifact `ace6-gki-7311-69`）
 
 1. 在 PC 先运行工作区根目录的 `capture-serial.ps1`（可先拔掉手机 USB，再运行后再插上），
    或打开设备管理器准备观察是否出现 `USB Serial Device (COMx)`。
-2. 备份并用 run 68 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
+2. 备份并用 run 69 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
 3. 重启后观察：
    - PC 是否出现新的 USB 串口/COM 口？若出现，用 115200 8N1 读取日志，并把
      `ace6-serial.log` 发我。

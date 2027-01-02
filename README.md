@@ -41,11 +41,12 @@
   以上都只经过编译验证，尚未上真机。
 - M2：OnePlusOSS `ace_6` 驱动移植（SoC 基础 → UFS/USB → 显示 → 触摸 → 充电），
   按一加 13 的经验拆 `soc` / `media` / `vendor` / `audcam` 四个阶段。
-  **已开始并有首批编译产物**：[run 53281995714](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53281995714)
-  在 `7.3.11-ace6` 上累计编出约 18 个厂商模块：触摸栈 4 个（HBP 核心、S3910、
+  **已开始并有首批编译产物**：[run 53305896056](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53305896056)
+  在 `7.3.11-ace6` 上累计编出约 19 个厂商模块：触摸栈 4 个（HBP 核心、S3910、
   触摸通知、面板通知）、`ufcs_class.ko`、充电主模块 **`oplus_chg_v2.ko`（19 MB）**，
   bootmode / projectinfo / device_info / cmdline_parser 等 10 个依赖模块，以及
-  显示模块 **`msm_drm.ko`（35 MB）**（artifact `ace6-gki-7311-57` 的
+  显示模块 **`msm_drm.ko`（35 MB）** 与真实的 **`msm_ext_display.ko`（235 KB，mm-drivers）**
+  （artifact `ace6-gki-7311-65` 的
   `dist/vendor-probe/`）。只经过编译/modpost/vermagic 校验，未做 insmod 或真机测试，
   也还不能触摸；`msm_drm.ko` 目前为打通 7.3 编译/modpost 使用了大量探测桩
   （HDCP/ADFR/OFP/TEE/HW-fence 等私有接口并非真实实现），不能当作可用显示驱动。
@@ -55,9 +56,9 @@
   `base.config` 增加了 `CONFIG_PHY_QCOM_M31_EUSB=y`，已由
   [run 53126600620](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53126600620)
   编译验证（`7.3.11-ace6`）。USB 实际功能仍需真机验证。
-- **M3 真机试启动镜像（仅供试启动）**：[run 53303377490](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53303377490)
+- **M3 真机试启动镜像（仅供试启动）**：[run 53305896056](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53305896056)
   已用 AOSP mkbootimg 产出 header v4 的 `dist/ace6-boot-test/boot.img`
-  （artifact `ace6-gki-7311-64`，kernel 39,391,744 字节、无 ramdisk、无签名、
+  （artifact `ace6-gki-7311-65`，kernel 39,391,744 字节、无 ramdisk、无签名、
   cmdline 含 `ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`，把 ramoops
   固定到 recovery 报告的原厂 6.6 地址以跨内核读日志；另附 `boot-auto.img` 与
   `boot-88000000.img` 两个 ramoops 地址诊断变体）；补丁 `0003`/`0005` 负责

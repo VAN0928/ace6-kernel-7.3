@@ -1,16 +1,16 @@
 # 首次真机启动测试包（boot-only）
 
 **状态**：这是真机试启动用的测试镜像，不是可用系统。目前只编译通过了
-GKI 内核 + 18 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依赖，加上
-  `msm_drm.ko` 35 MB；均只在 artifact 的 `dist/vendor-probe/`，**未打进 boot 镜像**）。
+GKI 内核 + 19 个厂商模块（触摸 4、UFCS、充电主模块及 10 个依赖，加上
+  `msm_drm.ko` 35 MB、真实的 `msm_ext_display.ko` 235 KB；均只在 artifact 的
+  `dist/vendor-probe/`，**未打进 boot 镜像**）。
   `msm_drm.ko` 为打通 7.3 编译/modpost 使用了大量探测桩（HDCP/OFP/ADFR/TEE/
-  HW-fence 等私有接口不是真实实现），**不代表显示功能可用**。**大概率到不了 ColorOS**。它的目的是验证内核能否启动以及
-ramoops/pstore 能否抓到最早失败日志。
+  HW-fence 等私有接口不是真实实现），**不代表显示功能可用**。**大概率到不了 ColorOS**。它的目的是验证内核能否启动，并通过 ramoops/pstore、USB `ttyGS0` console 抓最早启动日志。
 
 ## 产物
 
-- CI run：[53303377490](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53303377490)
-- Artifact：`ace6-gki-7311-64`，解压后的
+- CI run：[53305896056](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53305896056)
+- Artifact：`ace6-gki-7311-65`，解压后的
   `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
   以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,391,744 字节、
@@ -251,15 +251,26 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
     `ace6-serial.log`，或省略 `-Port` 自动等待新出现的 COM 口。
   - 另核对 ACK `drivers/usb/dwc3/drd.c`：DT 有 `usb-role-switch` 且没有
     `role-switch-default-mode` 时，`dwc3_setup_role_switch()` 默认把角色设为
-    `USB_DR_MODE_PERIPHERAL`、`PRTCAP_DEVICE`，并注册 UDC；所以即使外部 Type-C
+  `USB_DR_MODE_PERIPHERAL`、`PRTCAP_DEVICE`，并注册 UDC；所以即使外部 Type-C
     role provider 没起来，DWC3 也应默认进入 peripheral 模式，g_serial 有机会
-    自动绑定并让 PC 看到 CDC ACM 串口。
+   自动绑定并让 PC 看到 CDC ACM 串口。
+- **run 65（commit `d3d0e63`，run `53305896056`，artifact `ace6-gki-7311-65`，102,121,060 字节）：
+  真实的 `msm_ext_display.ko` 编出**：
+  - 从官方 `mm-drivers/msm_ext_display` 编译 `msm_ext_display.ko`（235 KB）；
+  - 7.3 只需把 `msm_ext_display.c` 的 `static int msm_ext_disp_remove(...)` 改成
+    `static void` 并去掉末尾 `return ret;`（7.3 的 `platform_driver.remove` 返回 void）；
+  - 构建日志：`probe: msm_ext_display build OK`，MANIFEST：
+    `msm_ext_display.ko | vermagic=7.3.11-ace6 SMP preempt mod_unload modversions aarch64 | depends=`
+  - 注意：`msm_drm.ko` 目前仍用内部 `ace6_extra_stubs.c` 的
+    `msm_ext_disp_register_intf`/`msm_ext_disp_deregister_intf` stub，尚未改成引用这个
+    真实模块（下一步可删掉对应 stub 并用 KBUILD_EXTRA_SYMBOLS 链接）。
+  - 厂商模块总数从 18 增至 19；GKI、3 个测试镜像、全部模块通过。
 
-### 下一步真机测试（用 run 64 / artifact `ace6-gki-7311-64`）
+### 下一步真机测试（用 run 65 / artifact `ace6-gki-7311-65`）
 
 1. 在 PC 先运行工作区根目录的 `capture-serial.ps1`（可先拔掉手机 USB，再运行后再插上），
    或打开设备管理器准备观察是否出现 `USB Serial Device (COMx)`。
-2. 备份并用 run 64 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
+2. 备份并用 run 65 的 `boot-auto.img` 刷 `boot_a`（只动 boot_a）。
 3. 重启后观察：
    - PC 是否出现新的 USB 串口/COM 口？若出现，用 115200 8N1 读取日志，并把
      `ace6-serial.log` 发我。

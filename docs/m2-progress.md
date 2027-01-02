@@ -545,3 +545,23 @@
   当前仅作为调试通道；拿到日志后再决定移除或拆成独立调试镜像。
 - 本机根目录新增 `capture-serial.ps1`，可在 PC 上抓取 COM 口输出到
   `ace6-serial.log`（`-Port COMx -Seconds 30`，或省略 `-Port` 等待新 COM 口）。
+
+
+### run 65：真实的 msm_ext_display.ko 编出（run 53305896056 / artifact ace6-gki-7311-65）
+
+- 从官方 `vendor/qcom/opensource/mm-drivers/msm_ext_display` 编译出真实的
+  `msm_ext_display.ko`（235 KB），vermagic
+  `7.3.11-ace6 SMP preempt mod_unload modversions aarch64`，已进入 MANIFEST。
+- 7.3 适配仅需把 `src/msm_ext_display.c` 的
+  `static int msm_ext_disp_remove(struct platform_device *pdev)` 改为
+  `static void` 并去掉末尾 `return ret;`（7.3 platform_driver.remove 返回 void）；
+  所用 extcon API（devm_extcon_dev_allocate/register/unregister、
+  extcon_set_state_sync、extcon_get_state）在 ACK 7.3 中均存在。
+- run 65（commit `d3d0e63`）验证通过：`msm_ext_display build OK`，GKI、3 个
+  测试镜像（含 g_serial/ttyGS0 console）、19 个厂商模块（含 `msm_drm.ko` 35 MB）
+  全部通过；artifact `ace6-gki-7311-65`（102,121,060 字节）。
+- 目前 `msm_drm.ko` 里仍用 `vendor-compat/ace6_extra_stubs.c` 的
+  `msm_ext_disp_register_intf/deregister_intf` stub；下一步可删除这两个 stub，
+  让 msm_drm 通过 KBUILD_EXTRA_SYMBOLS 引用真实的 msm_ext_display.ko。
+- 真机仍卡在早期日志：run 64 内建 legacy g_serial + ttyGS0 console，预期
+  PC 出现 USB CDC ACM COM 口以直接读取 7.3 日志；等待用户真机结果。

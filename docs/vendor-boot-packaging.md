@@ -82,6 +82,29 @@
      （risk：其余 6.6 模块仍无法加载）；
    - 用 `mkbootimg.py --vendor_boot` 按原 header v4 参数重打包；
    - 目的只是验证 vendor_boot 打包/刷入/加载路径，不代表能开机。
+   - **本地初版结果（2027-01-02，未提交二进制）**：
+     - 产物：本机工作区根目录的 `vendor_boot-test.img`（100,663,296 字节，
+       与原厂 vendor_boot 同尺寸，未放进仓库）；
+     - 用原厂 vendor ramdisk 模板（530 个 cpio 条目），替换 21 个同名模块
+       （14 个 7.3 厂商模块 + 7 个同名 GKI 模块）；另加入 4 个原库存中没有的
+       厂商模块和 234 个 GKI 模块，共追加 238 个模块，合计 757 个模块；
+     - vermagic 检查：259 个模块为 `7.3.11-ace6`（18 厂商 + 241 GKI），
+       498 个仍是原厂 6.6 模块；
+     - 用每个 `.ko` 的 `.modinfo` 重建了 `modules.dep`（47 KB）、
+       `modules.alias`（141 KB）、`modules.softdep`，保留 `modules.load`
+       （149 项）、`modules.load.recovery`、`modules.blocklist` 不变；
+     - 仍有两个原厂 6.6 依赖找不到对应模块：`camera.ko`、`msm_kgsl.ko`
+       （原厂 vendor_boot 里也没有，应该来自 vendor_dlkm）；
+     - 新 ramdisk 为 gzip 压缩（47,166,826 字节；内核 `CONFIG_RD_GZIP=y`），
+       dtb（6,821,771 字节）与 bootconfig（232 字节）原样保留；
+     - header 与原厂一致：v4、page 4096、base 0、kernel_offset 0x8000、
+       ramdisk_offset 0x1000000、dtb_offset 0x1f00000、tags_offset 0x100、
+       vendor_ramdisk_table 1 项（108 字节）；
+     - **没有 AVB footer**（原厂镜像末尾有 AVB footer），未做任何真机测试；
+     - 预期问题：498 个 6.6 模块仍会因 vermagic 加载失败，`modules.load`
+       中只有 7 项被替换为 7.3 模块（其余仍 6.6）；追加的 238 个 GKI 模块
+       不在 `modules.load` 中，不会自动加载。因此该实验包**不预期能正常开机**，
+       只用于后续验证 vendor_boot 打包/加载路径。
 3. **可启动的第一阶段集合**：
    - 根据 7.3 base.config 的内建清单，逐项核对原厂 `modules.load`，列出
      “既未内建也未编出”的模块并逐个移植（或改为内建）；
@@ -96,6 +119,7 @@
 
 ## 当前状态
 
-- 尚未生成任何 7.3 `vendor_boot` 镜像；当前测试包仍只含 kernel Image。
+- 本地已生成实验性 `vendor_boot-test.img`（见上，未提交、未真机测试）；
+  CI 的测试 artifact 仍只含 kernel Image。
 - 最优先仍是解决 7.3 早期日志抓取（`/sys/fs/pstore` 为空），否则无法判断
   模块加载和启动卡点。

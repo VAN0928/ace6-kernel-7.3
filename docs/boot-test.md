@@ -9,9 +9,10 @@ ramoops/pstore 能否抓到最早失败日志。
 
 ## 产物
 
-- CI run：[53281995714](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53281995714)
-- Artifact：`ace6-gki-7311-57`，解压后的
-  `dist/ace6-boot-test/boot.img` 与 `SHA256SUMS`、`header.txt`。
+- CI run：[53284733295](https://github.com/VAN0928/ace6-kernel-7.3/actions/runs/53284733295)
+- Artifact：`ace6-gki-7311-58`，解压后的
+  `dist/ace6-boot-test/` 下有 `boot.img`、`boot-auto.img`、`boot-88000000.img`
+  以及对应的 `header*.txt`、`SHA256SUMS`。
 - 已校验的头部：`ANDROID!`、header version 4、kernel size 39,387,648 字节、
   ramdisk size 0、cmdline `ace6_modload_tolerate=1 loglevel=7 panic=0 ace6_hold_reboot=1 ace6_ramoops=0x880000000,0x240000`、
   boot signature size 0。与原厂 `boot_a` 一样是 header v4、无 ramdisk、
@@ -119,7 +120,7 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 `ace6: ramoops override: ... (DT picked ...)`。
 
 已从 OrangeFox recovery 的 `dmesg | grep -i ramoops` 得到 6.6 用的地址：
-`0x240000@0x880000000`。因此 run 43 起（run 57 仍相同）的测试镜像 cmdline 已带上
+`0x240000@0x880000000`。因此 run 43 起（run 58 仍相同）的测试镜像 cmdline 已带上
 `ace6_ramoops=0x880000000,0x240000`。启动日志里应出现
 `ace6: ramoops override: 0x240000@0x880000000 (DT picked ...)`。
 
@@ -146,7 +147,23 @@ cmdline 参数 `ace6_ramoops=<物理地址>,<大小>`。它在 arm64 扫描 `res
 - 在拿到可读日志前，7.3 测试内核的早期启动失败点仍未知；run 57 的测试 boot 镜像
   与 run 55 相同（cmdline 未变），仍等待 recovery 侧信息。
 
-### 下一步真机测试（用 run 57 / artifact `ace6-gki-7311-57`）
+### 真机反馈（run 55）与 run 58 三个诊断变体
+
+- 用户实测 run 55：**没有自动重启、PC 完全认不到 USB 设备（无 ADB）、
+  recovery 里 `/sys/fs/pstore/` 为空**。说明 7.3 停在很早的阶段，连 USB gadget
+  都没起来，无法用 adb 抓日志；pstore 也未能在 recovery 看到。
+- run 58 的 artifact 额外提供两个测试镜像（与 `boot.img` 同一个 kernel Image，
+  只改 cmdline）：
+  - `boot-auto.img`：cmdline 为 `ace6_modload_tolerate=1 loglevel=7 panic=0
+    ace6_hold_reboot=1`，**不带 `ace6_ramoops`**，让 7.3 使用 DT 动态选出的
+    ramoops 地址（验证是不是我们的地址覆盖导致 pstore 为空）；
+  - `boot-88000000.img`：cmdline 带 `ace6_ramoops=0x88000000,0x240000`（比用户
+    报告的地址少一个 0 的候选）。
+- 建议按顺序试：先刷 `boot-auto.img`，重启等停住→进 OrangeFox 看
+  `/sys/fs/pstore/` 是否有文件（即使是乱码也把文件或大小告诉我）；若仍为空，
+  再试 `boot-88000000.img`。每次只写 `boot_a`，先备份；回滚用备份的 `boot_a.img`。
+
+### 下一步真机测试（用 run 58 / artifact `ace6-gki-7311-58`）
 
 1. 刷入 `dist/ace6-boot-test/boot.img` 到 `boot_a`（只动 boot_a，先备份）。
 2. 重启。等 30–60 秒：由于 `ace6_hold_reboot=1`，程序发起的重启会被挂起；屏幕应
